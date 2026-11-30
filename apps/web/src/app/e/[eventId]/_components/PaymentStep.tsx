@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   CheckoutElementsProvider,
@@ -10,6 +10,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { cn, getFormattedCurrency } from '@/lib/utils';
 import type { EventDetail } from '@troptix/api';
+import { ANALYTICS_EVENTS } from '@troptix/api/analytics';
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = loadStripe(stripeKey ?? '');
@@ -27,6 +28,44 @@ type PaymentSummary = {
   feesCents: number;
   totalCents: number;
 };
+
+export type PaymentAttempt = {
+  payClickCount: number;
+  submitting: boolean;
+  canConfirm: boolean | null;
+  lastErrorCode: string | null;
+};
+
+export const NO_PAYMENT_ATTEMPT: PaymentAttempt = {
+  payClickCount: 0,
+  submitting: false,
+  canConfirm: null,
+  lastErrorCode: null,
+};
+
+export function paymentAttemptProps(attempt: PaymentAttempt) {
+  return {
+    pay_click_count: attempt.payClickCount,
+    was_submitting: attempt.submitting,
+    can_confirm: attempt.canConfirm,
+    last_error_code: attempt.lastErrorCode,
+  };
+}
+
+type Capture = (
+  name: string,
+  props?: Record<string, unknown>,
+  options?: { transport: 'sendBeacon' }
+) => void;
+
+const CONFIRM_SLOW_AFTER_MS = 15_000;
+
+function connectionType(): string | null {
+  const connection = (
+    navigator as Navigator & { connection?: { effectiveType?: string } }
+  ).connection;
+  return connection?.effectiveType ?? null;
+}
 
 function OrderSummary({
   event,
@@ -99,6 +138,9 @@ function PaymentInner({
   event,
   summary,
   expiresAt,
+  reservationId,
+  capture,
+  onAttemptChange,
   onPaid,
   onExpired,
   onBack,
@@ -106,6 +148,9 @@ function PaymentInner({
   event: EventDetail;
   summary: PaymentSummary;
   expiresAt: string;
+  reservationId: string | null;
+  capture: Capture;
+  onAttemptChange: (patch: Partial<PaymentAttempt>) => void;
   onPaid: () => void;
   onExpired: () => void;
   onBack: () => void;
@@ -113,6 +158,59 @@ function PaymentInner({
   const checkoutState = useCheckoutElements();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [openedAt] = useState(() => Date.now());
+  const payClickCountRef = useRef(0);
+  const confirmStartedAtRef = useRef(0);
+  const cardCompletedRef = useRef(false);
+  const formLoadCapturedRef = useRef(false);
+
+  function captureFormLoaded(props: Record<string, unknown>) {
+    if (formLoadCapturedRef.current) return;
+    formLoadCapturedRef.current = true;
+    capture(ANALYTICS_EVENTS.checkoutPaymentFormLoaded, {
+      reservation_id: reservationId,
+      load_ms: Date.now() - openedAt,
+      ...props,
+    });
+  }
+
+  const sessionError =
+    checkoutState.type === 'error' ? checkoutState.error.message : null;
+  const reportSessionError = useEffectEvent((message: string) =>
+    captureFormLoaded({
+      loaded: false,
+      failed_at: 'session',
+      error_message: message,
+    })
+  );
+  useEffect(() => {
+    if (sessionError) reportSessionError(sessionError);
+  }, [sessionError]);
+
+  const canConfirm =
+    checkoutState.type === 'success' ? checkoutState.checkout.canConfirm : null;
+  useEffect(() => {
+    onAttemptChange({ canConfirm, submitting });
+  }, [canConfirm, submitting, onAttemptChange]);
+
+  // A buyer who closes the tab mid-confirm never reaches the confirm-finished
+  // capture, so this is the only record that they left while it was pending.
+  const reportLeft = useEffectEvent(() =>
+    capture(
+      ANALYTICS_EVENTS.checkoutLeftWhilePaying,
+      {
+        reservation_id: reservationId,
+        pending_ms: Date.now() - confirmStartedAtRef.current,
+      },
+      { transport: 'sendBeacon' }
+    )
+  );
+  useEffect(() => {
+    if (!submitting) return;
+    const onPageHide = () => reportLeft();
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+  }, [submitting]);
   const softDeadline = new Date(
     new Date(expiresAt).getTime() - CLIENT_HOLD_BUFFER_MS
   ).toISOString();
@@ -158,6 +256,41 @@ function PaymentInner({
   async function pay() {
     setSubmitting(true);
     setError(null);
+    payClickCountRef.current += 1;
+    confirmStartedAtRef.current = Date.now();
+    const startedAt = confirmStartedAtRef.current;
+    const attempt = {
+      reservation_id: reservationId,
+      pay_click_count: payClickCountRef.current,
+    };
+    onAttemptChange({ payClickCount: payClickCountRef.current });
+    capture(ANALYTICS_EVENTS.checkoutPayClicked, {
+      ...attempt,
+      seconds_left: secondsLeft,
+      ms_since_opened: startedAt - openedAt,
+    });
+    const slow = setTimeout(
+      () =>
+        capture(ANALYTICS_EVENTS.checkoutConfirmSlow, {
+          ...attempt,
+          online: navigator.onLine,
+          connection_type: connectionType(),
+          visibility: document.visibilityState,
+        }),
+      CONFIRM_SLOW_AFTER_MS
+    );
+    const finished = (
+      outcome: 'success' | 'error' | 'threw',
+      props: Record<string, unknown> = {}
+    ) => {
+      clearTimeout(slow);
+      capture(ANALYTICS_EVENTS.checkoutConfirmFinished, {
+        ...attempt,
+        outcome,
+        duration_ms: Date.now() - startedAt,
+        ...props,
+      });
+    };
     // Cards resolve in place. Only a redirect-based method leaves for the
     // Session's return_url (/e/[eventId]?reservation=…), where the resume
     // path runs the same finalize.
@@ -170,6 +303,10 @@ function PaymentInner({
       // forever. A payment that actually went through is still fulfilled by
       // the webhook, and a refresh resumes onto it.
       console.error('[Checkout] confirm() threw:', err);
+      onAttemptChange({ lastErrorCode: 'threw' });
+      finished('threw', {
+        error_message: err instanceof Error ? err.message : String(err),
+      });
       setError(
         'We could not reach the payment service. Check your connection and try again; if you were charged, your tickets will arrive by email.'
       );
@@ -177,10 +314,21 @@ function PaymentInner({
       return;
     }
     if (result.type === 'error') {
+      const errorCode = result.error.code ?? 'unknown';
+      onAttemptChange({ lastErrorCode: errorCode });
+      finished('error', {
+        error_code: errorCode,
+        decline_code:
+          result.error.code === 'paymentFailed'
+            ? result.error.paymentFailed.declineCode
+            : null,
+        error_message: result.error.message,
+      });
       setError(result.error.message ?? 'Your payment could not be processed.');
       setSubmitting(false);
       return;
     }
+    finished('success');
     onPaid();
   }
 
@@ -208,7 +356,26 @@ function PaymentInner({
 
       <OrderSummary event={event} summary={summary} />
 
-      <PaymentElement />
+      <PaymentElement
+        onReady={() => captureFormLoaded({ loaded: true })}
+        onLoadError={({ error: loadError }) =>
+          captureFormLoaded({
+            loaded: false,
+            failed_at: 'element',
+            error_type: loadError.type,
+            error_code: loadError.code ?? null,
+            error_message: loadError.message ?? null,
+          })
+        }
+        onChange={(change) => {
+          if (!change.complete || cardCompletedRef.current) return;
+          cardCompletedRef.current = true;
+          capture(ANALYTICS_EVENTS.checkoutCardDetailsCompleted, {
+            reservation_id: reservationId,
+            ms_since_opened: Date.now() - openedAt,
+          });
+        }}
+      />
 
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
 
@@ -233,6 +400,9 @@ export default function PaymentStep({
   event,
   summary,
   expiresAt,
+  reservationId,
+  capture,
+  onAttemptChange,
   onPaid,
   onExpired,
   onBack,
@@ -241,6 +411,9 @@ export default function PaymentStep({
   event: EventDetail;
   summary: PaymentSummary;
   expiresAt: string;
+  reservationId: string | null;
+  capture: Capture;
+  onAttemptChange: (patch: Partial<PaymentAttempt>) => void;
   onPaid: () => void;
   onExpired: () => void;
   onBack: () => void;
@@ -251,6 +424,9 @@ export default function PaymentStep({
         event={event}
         summary={summary}
         expiresAt={expiresAt}
+        reservationId={reservationId}
+        capture={capture}
+        onAttemptChange={onAttemptChange}
         onPaid={onPaid}
         onExpired={onExpired}
         onBack={onBack}

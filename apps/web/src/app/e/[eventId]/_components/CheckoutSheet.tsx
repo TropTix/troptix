@@ -24,7 +24,11 @@ import type {
 import SelectStep from './SelectStep';
 import type { ApplyCodeOutcome, FailedCode } from './AccessCodeField';
 import ContactStep from './ContactStep';
-import PaymentStep from './PaymentStep';
+import PaymentStep, {
+  NO_PAYMENT_ATTEMPT,
+  paymentAttemptProps,
+  type PaymentAttempt,
+} from './PaymentStep';
 import SuccessTicket from './SuccessTicket';
 import {
   FINALIZE_GIVE_UP_AFTER_MS,
@@ -138,6 +142,10 @@ export default function CheckoutSheet({
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
   const [slowFinalize, setSlowFinalize] = useState(false);
   const reopenInFlightRef = useRef(false);
+  const paymentAttemptRef = useRef<PaymentAttempt>(NO_PAYMENT_ATTEMPT);
+  const notePaymentAttempt = useCallback((patch: Partial<PaymentAttempt>) => {
+    paymentAttemptRef.current = { ...paymentAttemptRef.current, ...patch };
+  }, []);
 
   // The browser's PostHog identity, sent with the hold so the server-side
   // conversion capture joins this person/session (see contracts/analytics.ts).
@@ -155,8 +163,12 @@ export default function CheckoutSheet({
   }
 
   const capture = useCallback(
-    (name: string, props?: Record<string, unknown>) => {
-      posthog.capture(name, { event_id: event.id, ...props });
+    (
+      name: string,
+      props?: Record<string, unknown>,
+      options?: { transport: 'sendBeacon' }
+    ) => {
+      posthog.capture(name, { event_id: event.id, ...props }, options);
     },
     [posthog, event.id]
   );
@@ -169,6 +181,7 @@ export default function CheckoutSheet({
       forReservationId: string,
       resumed: boolean
     ) => {
+      paymentAttemptRef.current = NO_PAYMENT_ATTEMPT;
       setClientSecret(payment.clientSecret);
       setExpiresAt(payment.expiresAt);
       setPaymentSummary({
@@ -351,6 +364,7 @@ export default function CheckoutSheet({
     if (step === 'expired') {
       capture(ANALYTICS_EVENTS.checkoutExpired, {
         reason: expiredReasonRef.current,
+        ...paymentAttemptProps(paymentAttemptRef.current),
       });
     }
     if (step === 'refunded') capture(ANALYTICS_EVENTS.checkoutRefunded);
@@ -397,7 +411,12 @@ export default function CheckoutSheet({
     onOpenChange(next);
     if (!next) {
       if (step === 'select' || step === 'contact' || step === 'payment') {
-        capture(ANALYTICS_EVENTS.checkoutAbandoned, { checkout_step: step });
+        capture(ANALYTICS_EVENTS.checkoutAbandoned, {
+          checkout_step: step,
+          ...(step === 'payment'
+            ? paymentAttemptProps(paymentAttemptRef.current)
+            : {}),
+        });
       }
       setReservationParam(null);
     }
@@ -642,6 +661,9 @@ export default function CheckoutSheet({
                       event={event}
                       summary={paymentSummary}
                       expiresAt={expiresAt}
+                      reservationId={reservationId}
+                      capture={capture}
+                      onAttemptChange={notePaymentAttempt}
                       onPaid={() => {
                         if (reservationId) void finalize(reservationId, false);
                       }}
