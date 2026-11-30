@@ -123,7 +123,8 @@ test('a failed Stripe.js load is reported, and a retry loads the form', async ()
   mockCheckoutState = LOADING;
   await render();
 
-  expect(container.textContent).toContain('We couldn’t load the payment form');
+  expect(container.textContent).toContain('The payment form didn’t load');
+  expect(container.textContent).not.toContain('Still not loading?');
   expect(captured('checkout_payment_form_loaded')).toMatchObject([
     {
       loaded: false,
@@ -144,6 +145,19 @@ test('a failed Stripe.js load is reported, and a retry loads the form', async ()
   });
 });
 
+test('a second failed load adds things the buyer can try', async () => {
+  mockLoadStripe.mockRejectedValue(new Error('Failed to load Stripe.js'));
+  mockCheckoutState = LOADING;
+  await render();
+  await click('Try again');
+
+  expect(container.textContent).toContain('Still not loading?');
+  expect(captured('checkout_payment_form_loaded')[1]).toMatchObject({
+    loaded: false,
+    load_attempt: 2,
+  });
+});
+
 test('a session that fails to start is reported with Stripe’s message', async () => {
   mockCheckoutState = {
     type: 'error',
@@ -151,7 +165,7 @@ test('a session that fails to start is reported with Stripe’s message', async 
   };
   await render();
 
-  expect(container.textContent).toContain('Loading chunk 103 failed.');
+  expect(container.textContent).toContain('You haven’t been charged');
   expect(captured('checkout_payment_form_loaded')).toMatchObject([
     {
       loaded: false,

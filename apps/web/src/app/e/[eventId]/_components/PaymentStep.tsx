@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { CloudOff } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   CheckoutElementsProvider,
@@ -265,54 +266,97 @@ function PaymentInner({
     if (expired && !submitting) onExpired();
   }, [expired, submitting, onExpired]);
 
-  if (loadError !== null) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-lg font-bold">
-          We couldn&rsquo;t load the payment form
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Your tickets are still held. Try again; if it keeps failing, check
-          your connection or use another network or device.
-        </p>
-        {scriptError === null && (
-          <p className="text-xs text-muted-foreground">{loadError}</p>
-        )}
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded-full bg-primary px-6 py-2.5 font-semibold text-primary-foreground"
-        >
-          Try again
-        </button>
+  const mm = Math.floor(secondsLeft / 60);
+  const ss = String(secondsLeft % 60).padStart(2, '0');
+  const header = (
+    <>
+      <div className="mb-3 flex items-center justify-between pr-8 text-sm">
         <button
           type="button"
           onClick={onBack}
-          className="mt-1 text-sm font-semibold text-muted-foreground"
+          className="font-semibold text-muted-foreground"
         >
-          Go back
+          Back
+        </button>
+        <span
+          className={cn(
+            'tabular-nums transition-colors duration-300',
+            secondsLeft <= 60
+              ? 'font-semibold text-destructive'
+              : 'text-muted-foreground'
+          )}
+        >
+          Held for {mm}:{ss}
+        </span>
+      </div>
+
+      <OrderSummary event={event} summary={summary} />
+    </>
+  );
+
+  if (loadError !== null) {
+    return (
+      <div className="flex flex-1 flex-col overflow-y-auto px-5 py-4">
+        {header}
+        <div
+          role="alert"
+          className="flex flex-col items-center rounded-xl border px-5 py-6 text-center"
+        >
+          <CloudOff
+            aria-hidden
+            className="size-8 text-muted-foreground"
+            strokeWidth={1.5}
+          />
+          <p className="mt-3 font-bold">The payment form didn&rsquo;t load</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You haven&rsquo;t been charged, and your tickets are held for{' '}
+            <span className="tabular-nums">
+              {mm}:{ss}
+            </span>
+            .
+          </p>
+          {loadAttempt > 1 && (
+            <div className="mt-4 w-full border-t pt-4 text-left text-sm">
+              <p className="font-semibold">
+                Still not loading? Try one of these:
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+                <li>Switch between Wi-Fi and mobile data</li>
+                <li>Turn off any VPN or ad blocker</li>
+                <li>Open this page on your phone or another browser</li>
+              </ul>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-4 w-full rounded-full bg-primary py-3 text-center font-semibold text-primary-foreground"
+        >
+          Try again
         </button>
       </div>
     );
   }
   if (checkoutState.type !== 'success') {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3">
-        <Spinner className="size-12 text-primary" />
-        <p className="text-base">Loading payment…</p>
-        {loadSlow && (
-          <p className="px-6 text-center text-sm text-muted-foreground">
-            This is taking longer than usual. Reload the page, or try another
-            network or device; your tickets stay held.
-          </p>
-        )}
+      <div className="flex flex-1 flex-col overflow-y-auto px-5 py-4">
+        {header}
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <Spinner className="size-10 text-primary" />
+          <p className="text-base">Loading payment…</p>
+          {loadSlow && (
+            <p className="text-sm text-muted-foreground">
+              This is taking longer than usual. Reload the page, or try another
+              network or device. Your tickets stay held.
+            </p>
+          )}
+        </div>
       </div>
     );
   }
 
   const { checkout } = checkoutState;
-  const mm = Math.floor(secondsLeft / 60);
-  const ss = String(secondsLeft % 60).padStart(2, '0');
 
   async function pay() {
     setSubmitting(true);
@@ -395,27 +439,7 @@ function PaymentInner({
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto px-5 py-4">
-      <div className="mb-3 flex items-center justify-between pr-8 text-sm">
-        <button
-          type="button"
-          onClick={onBack}
-          className="font-semibold text-muted-foreground"
-        >
-          Back
-        </button>
-        <span
-          className={cn(
-            'tabular-nums transition-colors duration-300',
-            secondsLeft <= 60
-              ? 'font-semibold text-destructive'
-              : 'text-muted-foreground'
-          )}
-        >
-          Held for {mm}:{ss}
-        </span>
-      </div>
-
-      <OrderSummary event={event} summary={summary} />
+      {header}
 
       <PaymentElement
         onReady={() => captureFormLoaded({ loaded: true })}

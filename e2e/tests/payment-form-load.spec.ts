@@ -24,9 +24,7 @@ test('a buyer whose browser could not load Stripe.js can retry and pay', async (
     await page.getByRole('button', { name: 'Continue' }).click();
     await fillContact(page, BUYER);
     await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await expect(
-      page.getByText('We couldn’t load the payment form')
-    ).toBeVisible();
+    await expect(page.getByText('The payment form didn’t load')).toBeVisible();
   });
 
   await test.step('Try again once Stripe.js is reachable, then pay', async () => {
