@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   planCleanup,
   type Branch,
-  type OpenPr,
   type Project,
 } from './supabase-cleanup-plan.ts';
 
@@ -23,18 +22,8 @@ const branch = (overrides: Partial<Branch>): Branch => ({
 const main = branch({ name: 'main', project_ref: 'prodref', is_default: true });
 const dev = branch({ name: 'dev', project_ref: 'devref', persistent: true });
 
-const plan = (
-  extra: Branch[],
-  openPrs: OpenPr[] = [],
-  projects: Project[] = []
-) =>
-  planCleanup({
-    branches: [main, dev, ...extra],
-    projects,
-    openPrs,
-    now,
-    config,
-  });
+const plan = (extra: Branch[], projects: Project[] = []) =>
+  planCleanup({ branches: [main, dev, ...extra], projects, now, config });
 
 const deleted = (result: ReturnType<typeof plan>) =>
   result.toDelete.map((b) => b.project_ref);
@@ -49,36 +38,16 @@ test('keeps prod and dev when nothing else exists', () => {
   assert.deepEqual(result.alerts, []);
 });
 
-test('deletes an old branch with no open PR', () => {
-  assert.deepEqual(deleted(plan([branch({})])), ['featureref']);
+test('deletes a branch more than 12 hours old', () => {
+  const stale = branch({ created_at: '2026-11-29T23:59:00Z' });
+  assert.deepEqual(deleted(plan([stale])), ['featureref']);
 });
 
-test('deletes a branch whose PR has closed', () => {
-  const stale = branch({ pr_number: 12, git_branch: 'old-work' });
-  assert.deepEqual(deleted(plan([stale], [{ number: 99, headRefName: 'x' }])), [
-    'featureref',
-  ]);
-});
-
-test('keeps a branch whose PR number is open', () => {
-  const open = branch({ pr_number: 12 });
-  assert.deepEqual(
-    deleted(plan([open], [{ number: 12, headRefName: 'x' }])),
-    []
-  );
-});
-
-test('keeps a branch whose git branch has an open PR', () => {
-  const open = branch({ git_branch: 'my-work' });
-  assert.deepEqual(
-    deleted(plan([open], [{ number: 1, headRefName: 'my-work' }])),
-    []
-  );
-});
-
-test('keeps a branch made in the last 24 hours', () => {
-  const fresh = branch({ created_at: '2026-11-30T00:00:00Z' });
-  assert.deepEqual(deleted(plan([fresh])), []);
+test('keeps a branch less than 12 hours old', () => {
+  const fresh = branch({ created_at: '2026-11-30T00:01:00Z' });
+  const result = plan([fresh]);
+  assert.deepEqual(deleted(result), []);
+  assert.equal(result.kept.at(-1)?.reason, 'created in the last 12 hours');
 });
 
 test('keeps a branch whose creation date cannot be read', () => {
@@ -124,7 +93,6 @@ for (const [label, broken] of [
         planCleanup({
           branches: [main, ...broken, branch({})],
           projects: [],
-          openPrs: [],
           now,
           config,
         }),
@@ -160,7 +128,7 @@ test('raises an alert for a project that is not prod or a branch', () => {
       status: 'ACTIVE_HEALTHY',
     },
   ];
-  const result = plan([], [], projects);
+  const result = plan([], projects);
   assert.equal(result.alerts.length, 1);
   assert.match(result.alerts[0], /TropTix Dev/);
   assert.deepEqual(deleted(result), []);

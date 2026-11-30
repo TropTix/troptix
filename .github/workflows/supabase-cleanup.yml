@@ -1,9 +1,9 @@
 name: Supabase cleanup
 
-# Deletes Supabase preview branches that no open PR needs, and fails with an
-# issue when the org holds a project or persistent branch other than prod and
-# dev. Every one of those bills by the hour, and a paid project cannot be
-# paused. Rules, setup and what to do on an alert:
+# Deletes Supabase preview branches more than 12 hours old, open PR or not,
+# and fails with an issue when the org holds a project or persistent branch
+# other than prod and dev. Every one of those bills by the hour, and a paid
+# project cannot be paused. Rules, setup and what to do on an alert:
 # docs/runbooks/supabase-cleanup.md (ADR 0041).
 #
 # A scheduled run deletes. A manual run is a dry run unless you untick the box.
@@ -20,7 +20,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
   issues: write
 
 concurrency:

@@ -2,26 +2,28 @@
 
 `.github/workflows/supabase-cleanup.yml` runs once a day
 ([ADR 0041](../adr/0041-a-scheduled-job-deletes-stray-supabase-branches.md)).
-It deletes preview branches nobody needs and tells you about anything else
-that bills.
+It deletes preview branches more than 12 hours old and tells you about
+anything else that bills.
 
 ## What it keeps and what it deletes
 
 The rules live in `.github/scripts/supabase-cleanup-plan.ts`, with tests
 beside them. A branch is kept if any of these is true:
 
-| Branch                               | Why it is kept                  |
-| ------------------------------------ | ------------------------------- |
-| The default branch, or the prod ref  | Production                      |
-| Named `dev`, or the dev ref          | The persistent dev branch       |
-| Any other persistent branch          | Kept, and an alert is raised    |
-| Already scheduled for deletion       | Supabase is removing it         |
-| Its PR number or git branch has a PR | The PR's preview still needs it |
-| Created less than 24 hours ago       | You may be writing a migration  |
+| Branch                              | Why it is kept               |
+| ----------------------------------- | ---------------------------- |
+| The default branch, or the prod ref | Production                   |
+| Named `dev`, or the dev ref         | The persistent dev branch    |
+| Any other persistent branch         | Kept, and an alert is raised |
+| Already scheduled for deletion      | Supabase is removing it      |
+| Created less than 12 hours ago      | Someone is still using it    |
 
-Every other branch is deleted. Preview branches hold only `supabase/seed.sql`
-data, so a deleted one is rebuilt by pushing to its PR or running
-`supabase branches create`.
+Every other branch is deleted, whether or not its PR is still open. The job
+runs once a day, so a branch lives between 12 and 36 hours.
+
+A deleted branch held only `supabase/seed.sql` data. To get one back for a PR
+that is still open, run `supabase branches create`; the new branch gets its
+own 12 hours.
 
 The job never deletes a project. It stops without deleting anything if the
 branch list does not hold a persistent, non-default branch named `dev` with

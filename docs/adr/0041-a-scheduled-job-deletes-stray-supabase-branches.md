@@ -13,8 +13,9 @@ Nothing checked what existed. In November 2026 the bill showed two leaks:
   at about $9 a month. Its only traffic was its own cron job calling a route
   removed months earlier.
 - Preview branches billed 373 hours in the cycle. Supabase deletes a branch
-  when its PR closes, but a branch made by hand with `supabase branches create`
-  stays until someone remembers to delete it.
+  when its PR closes, but a schema PR can stay open for months, and a branch
+  made by hand with `supabase branches create` stays until someone remembers
+  to delete it.
 
 Supabase does not let a project on a paid plan pause, so a database that is
 not needed has to be deleted.
@@ -22,10 +23,12 @@ not needed has to be deleted.
 ## Decision
 
 A GitHub Actions workflow runs once a day and compares what Supabase holds
-with what the repo needs.
+with what should exist.
 
-1. **It deletes preview branches no open PR needs.** A branch is kept if it is
-   prod, is dev, is persistent, has an open PR, or is under 24 hours old.
+1. **It deletes preview branches more than 12 hours old.** A branch is kept
+   only if it is prod, is dev, is persistent, or is under 12 hours old. An open
+   PR does not keep its branch: a preview database is for checking a migration,
+   which takes hours, and a PR that needs one again can have a new branch.
 2. **It never deletes a project.** A project or persistent branch it does not
    expect fails the run and opens an issue. A project delete cannot be undone.
 3. **It refuses to act on a branch list it does not recognise.** If the list
@@ -43,8 +46,11 @@ a person, and a person forgetting is the fault this fixes.
 
 ## Consequences
 
-- **Good:** A forgotten branch costs at most a day or two. An unexpected
-  project is reported within a day, not found on an invoice months later.
+- **Good:** No preview branch lives past 36 hours, so a branch costs at most
+  about 50 cents. An unexpected project is reported within a day, not found on
+  an invoice months later.
+- **Bad:** A schema PR open for more than a day has no preview database until
+  someone makes a new branch for it.
 - **Trade-off:** This is the first workflow that holds a secret. The repo is
   public; the secret is not exposed to pull requests from forks, and only
   collaborators can start a manual run.

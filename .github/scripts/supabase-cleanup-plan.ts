@@ -4,8 +4,6 @@ export type Branch = {
   is_default: boolean;
   persistent: boolean;
   created_at: string;
-  git_branch?: string | null;
-  pr_number?: number | null;
   deletion_scheduled_at?: string | null;
 };
 
@@ -16,8 +14,6 @@ export type Project = {
   status: string;
 };
 
-export type OpenPr = { number: number; headRefName: string };
-
 export type Config = { prodRef: string; devRef: string; orgSlug: string };
 
 export type Plan = {
@@ -26,16 +22,15 @@ export type Plan = {
   alerts: string[];
 };
 
-const GRACE_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export function planCleanup(input: {
   branches: Branch[];
   projects: Project[];
-  openPrs: OpenPr[];
   now: Date;
   config: Config;
 }): Plan {
-  const { branches, projects, openPrs, now, config } = input;
+  const { branches, projects, now, config } = input;
 
   // Proof that the response has the shape these rules assume. Without it a
   // changed API could make every branch look deletable.
@@ -46,19 +41,14 @@ export function planCleanup(input: {
     );
   }
 
-  const openNumbers = new Set(openPrs.map((pr) => pr.number));
-  const openHeads = new Set(openPrs.map((pr) => pr.headRefName));
-
   const keepReason = (b: Branch): string | null => {
     if (b.is_default || b.project_ref === config.prodRef) return 'production';
     if (b.project_ref === config.devRef || b.name === 'dev') return 'dev';
     if (b.persistent) return 'persistent';
     if (b.deletion_scheduled_at) return 'already scheduled for deletion';
-    if (b.pr_number != null && openNumbers.has(b.pr_number)) return 'open PR';
-    if (b.git_branch != null && openHeads.has(b.git_branch)) return 'open PR';
     // Written so that an unreadable date keeps the branch.
-    if (!(now.getTime() - Date.parse(b.created_at) >= GRACE_MS)) {
-      return 'created in the last 24 hours';
+    if (!(now.getTime() - Date.parse(b.created_at) >= MAX_AGE_MS)) {
+      return 'created in the last 12 hours';
     }
     return null;
   };

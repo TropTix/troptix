@@ -3,7 +3,6 @@ import { appendFileSync } from 'node:fs';
 import {
   planCleanup,
   type Branch,
-  type OpenPr,
   type Project,
 } from './supabase-cleanup-plan.ts';
 
@@ -43,23 +42,10 @@ const branches: Branch[] = await supabase(
   `/projects/${config.prodRef}/branches`
 );
 const projects: Project[] = await supabase('/projects');
-const openPrs: OpenPr[] = JSON.parse(
-  gh(
-    'pr',
-    'list',
-    '--state',
-    'open',
-    '--limit',
-    '1000',
-    '--json',
-    'number,headRefName'
-  )
-);
 
 const plan = planCleanup({
   branches,
   projects,
-  openPrs,
   now: new Date(),
   config,
 });
