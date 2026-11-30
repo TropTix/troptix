@@ -13,7 +13,19 @@ export const ANALYTICS_EVENTS = {
   checkoutReservationCreated: 'checkout_reservation_created',
   /** Every requested quantity came back zero — not fired on a partial grant. */
   checkoutSoldOut: 'checkout_sold_out',
+  /** The payment screen opened — not the Pay click, which is `checkoutPayClicked`. */
   checkoutPaymentStarted: 'checkout_payment_started',
+  /** Still on "Loading payment…" after the slow threshold. With no `checkoutPaymentFormLoaded` after it, the load hung. */
+  checkoutPaymentLoadSlow: 'checkout_payment_load_slow',
+  /** One event for both outcomes: filter on `loaded`. `failed_at` is `script`, `session` or `element`. */
+  checkoutPaymentFormLoaded: 'checkout_payment_form_loaded',
+  checkoutCardDetailsCompleted: 'checkout_card_details_completed',
+  checkoutPayClicked: 'checkout_pay_clicked',
+  /** Pay still pending after the slow threshold. With no `checkoutConfirmFinished` after it, the confirm hung. */
+  checkoutConfirmSlow: 'checkout_confirm_slow',
+  /** Filter on `outcome`: `success`, `error` (Stripe answered) or `threw` (Stripe unreachable). */
+  checkoutConfirmFinished: 'checkout_confirm_finished',
+  checkoutLeftWhilePaying: 'checkout_left_while_paying',
   checkoutCompleted: 'checkout_completed',
   checkoutExpired: 'checkout_expired',
   /** Only the paid-after-sell-out auto-refund (ADR 0018) — not support refunds. */
