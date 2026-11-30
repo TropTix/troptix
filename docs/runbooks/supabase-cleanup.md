@@ -1,0 +1,68 @@
+# Runbook: the daily Supabase cleanup
+
+`.github/workflows/supabase-cleanup.yml` runs once a day
+([ADR 0041](../adr/0041-a-scheduled-job-deletes-stray-supabase-branches.md)).
+It deletes preview branches nobody needs and tells you about anything else
+that bills.
+
+## What it keeps and what it deletes
+
+The rules live in `.github/scripts/supabase-cleanup-plan.ts`, with tests
+beside them. A branch is kept if any of these is true:
+
+| Branch                               | Why it is kept                  |
+| ------------------------------------ | ------------------------------- |
+| The default branch, or the prod ref  | Production                      |
+| Named `dev`, or the dev ref          | The persistent dev branch       |
+| Any other persistent branch          | Kept, and an alert is raised    |
+| Already scheduled for deletion       | Supabase is removing it         |
+| Its PR number or git branch has a PR | The PR's preview still needs it |
+| Created less than 24 hours ago       | You may be writing a migration  |
+
+Every other branch is deleted. Preview branches hold only `supabase/seed.sql`
+data, so a deleted one is rebuilt by pushing to its PR or running
+`supabase branches create`.
+
+The job never deletes a project. It stops without deleting anything if the
+branch list does not hold a persistent, non-default branch named `dev` with
+the dev ref.
+
+## Set it up
+
+1. In the Supabase dashboard, create a **scoped** personal access token, not a
+   legacy one. Limit it to the TropTix organization and grant only:
+   - read-only access to projects
+   - **Development branches**: read and write
+
+   Do not grant **Project settings**. That permission is what deleting a
+   project needs. Supabase lists what each permission covers in its
+   [access token guide](https://supabase.com/docs/guides/platform/personal-access-tokens).
+
+2. Store it as a repository secret. The command prompts for the value:
+
+   ```bash
+   gh secret set SUPABASE_ACCESS_TOKEN
+   ```
+
+3. Run the workflow by hand from the Actions tab with **dry_run** ticked, and
+   read the summary. Check that prod and dev show as kept before you let the
+   schedule run. If the run fails with a `401` or `403`, the token lacks a
+   permission; add **Production branches: read only** and try again.
+
+Until the secret exists, each scheduled run fails with
+`SUPABASE_ACCESS_TOKEN is not set`.
+
+## When the run fails
+
+| Failure                                        | What to do                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| An issue named "Unexpected Supabase resources" | Delete the project or branch it names in the dashboard, or add it to the rules on purpose         |
+| `returned 401`                                 | The token expired or was revoked. Create a new one and set the secret again                       |
+| "does not hold the expected dev branch"        | The dev branch was renamed or recreated. Update `devRef` in `.github/scripts/supabase-cleanup.ts` |
+| A failed test                                  | Someone changed the rules. Nothing was deleted; fix the rules or the test                         |
+
+## If the dev branch is recreated
+
+A new dev branch gets a new ref. Update `devRef` in
+`.github/scripts/supabase-cleanup.ts` in the same change that updates the
+Vercel Preview env vars, or the job will stop on its next run.
