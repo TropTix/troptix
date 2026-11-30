@@ -1,6 +1,7 @@
 /**
  * Ownership-only access (ADR 0019). View-as is the ONE place platform-owner
- * power is spent — nothing downstream re-checks, and writes never take it.
+ * power is spent — nothing downstream re-checks. Reads take it; the only
+ * writes that do are the ticket type writes (ADR 0040).
  */
 import type { Prisma, PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';
@@ -114,4 +115,24 @@ export async function requirePlatformOwner(
     throw new UnauthorizedError();
   }
   return actor.userId;
+}
+
+/** The audit record of a write made through View-as (ADR 0040). */
+export function logPlatformOwnerWrite(
+  actor: Actor,
+  scope: OrganizerScope,
+  action: string,
+  target: Record<string, string>
+): void {
+  if (actor.kind !== 'user' || actor.userId === scope.userId) return;
+  console.info(
+    JSON.stringify({
+      audit: 'platform_owner_write',
+      action,
+      platformOwnerUserId: actor.userId,
+      organizerUserId: scope.userId,
+      organizationId: scope.organizationId,
+      ...target,
+    })
+  );
 }

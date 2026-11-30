@@ -20,11 +20,13 @@ export function TicketTypesManager({
   eventId,
   eventEndsAt,
   paidEventsEnabled,
+  viewAs,
 }: {
   ticketTypes: TicketTypeRow[];
   eventId: string;
   eventEndsAt: Date;
   paidEventsEnabled: boolean;
+  viewAs?: string;
 }) {
   const [drawer, setDrawer] = useState<{
     data?: Partial<TicketTypeFormValues> & { id?: string };
@@ -33,8 +35,8 @@ export function TicketTypesManager({
   const handleSubmit = async (data: TicketTypeFormValues & { id?: string }) => {
     const { id, ...values } = data;
     const result = id
-      ? await updateTicketType(eventId, id, values)
-      : await createTicketType(eventId, values);
+      ? await updateTicketType(eventId, id, values, viewAs)
+      : await createTicketType(eventId, values, viewAs);
     if (result.success) {
       toast.success(id ? 'Ticket updated.' : 'Ticket added.');
     }
@@ -43,6 +45,12 @@ export function TicketTypesManager({
 
   return (
     <div className="space-y-4">
+      {viewAs && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          You are viewing another organizer&rsquo;s event. Changes you make here
+          go live on their event page and are logged.
+        </p>
+      )}
       <div className="flex justify-end">
         <Button onClick={() => setDrawer({})}>
           <Plus className="mr-2 h-4 w-4" />

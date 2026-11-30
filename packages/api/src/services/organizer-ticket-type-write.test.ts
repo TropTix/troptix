@@ -32,6 +32,7 @@ function fakePrisma(
     org?: unknown;
     event?: unknown;
     ticketType?: unknown;
+    platformOwner?: boolean;
   } = {}
 ) {
   const eventsFindFirst = vi
@@ -47,9 +48,15 @@ function fakePrisma(
   const ticketTypesCreate = vi.fn().mockResolvedValue({});
   const ticketTypesUpdate = vi.fn().mockResolvedValue({});
 
+  const owned = ownedOrganizations();
   const prisma = {
+    users: {
+      findUnique: async () => ({
+        isPlatformOwner: opts.platformOwner ?? false,
+      }),
+    },
     organization: {
-      ...ownedOrganizations(),
+      ...owned,
       findFirst: vi
         .fn()
         .mockResolvedValue(
@@ -68,6 +75,7 @@ function fakePrisma(
 
   return {
     prisma,
+    ownedFindMany: owned.findMany,
     eventsFindFirst,
     ticketTypesFindFirst,
     ticketTypesCreate,
@@ -141,6 +149,60 @@ describe('createTicketType', () => {
       price: 25.5,
       accessCode: null,
     });
+  });
+});
+
+describe('ticket type writes through View-as', () => {
+  const viewAs = { viewAsOrganizerUserId: 'organizer-2' };
+
+  it('lets a Platform Owner write in the viewed organizer’s scope and records it', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { prisma, ownedFindMany, ticketTypesCreate, ticketTypesUpdate } =
+      fakePrisma({ platformOwner: true });
+
+    await createTicketType(prisma, OWNER, 'e1', input(), viewAs);
+    await updateTicketType(prisma, OWNER, 'e1', 't1', input(), viewAs);
+
+    for (const call of ownedFindMany.mock.calls as unknown as [
+      { where: unknown },
+    ][]) {
+      expect(call[0].where).toEqual({ ownerUserId: 'organizer-2' });
+    }
+    expect(ticketTypesCreate).toHaveBeenCalledOnce();
+    expect(ticketTypesUpdate).toHaveBeenCalledOnce();
+    expect(info.mock.calls.map(([line]) => JSON.parse(line))).toMatchObject([
+      {
+        audit: 'platform_owner_write',
+        action: 'createTicketType',
+        platformOwnerUserId: 'owner-1',
+        organizerUserId: 'organizer-2',
+        eventId: 'e1',
+      },
+      {
+        audit: 'platform_owner_write',
+        action: 'updateTicketType',
+        platformOwnerUserId: 'owner-1',
+        organizerUserId: 'organizer-2',
+        ticketTypeId: 't1',
+      },
+    ]);
+    info.mockRestore();
+  });
+
+  it('keeps anyone else in their own scope, whatever they ask to view as', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { prisma, ownedFindMany } = fakePrisma({ platformOwner: false });
+
+    await createTicketType(prisma, OWNER, 'e1', input(), viewAs);
+    await updateTicketType(prisma, OWNER, 'e1', 't1', input(), viewAs);
+
+    for (const call of ownedFindMany.mock.calls as unknown as [
+      { where: unknown },
+    ][]) {
+      expect(call[0].where).toEqual({ ownerUserId: 'owner-1' });
+    }
+    expect(info).not.toHaveBeenCalled();
+    info.mockRestore();
   });
 });
 
