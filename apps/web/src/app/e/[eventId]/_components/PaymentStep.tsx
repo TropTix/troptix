@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   CheckoutElementsProvider,
@@ -13,7 +13,10 @@ import type { EventDetail } from '@troptix/api';
 import { ANALYTICS_EVENTS } from '@troptix/api/analytics';
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = loadStripe(stripeKey ?? '');
+const startStripe = () => loadStripe(stripeKey ?? '');
+// Warms Stripe.js while the buyer picks tickets. A failure here is retried,
+// and reported, when the payment step opens.
+startStripe().catch(() => {});
 
 const money = (cents: number) => getFormattedCurrency(cents / 100);
 
@@ -30,6 +33,7 @@ type PaymentSummary = {
 };
 
 export type PaymentAttempt = {
+  formState: 'loading' | 'error' | 'ready';
   payClickCount: number;
   submitting: boolean;
   canConfirm: boolean | null;
@@ -37,6 +41,7 @@ export type PaymentAttempt = {
 };
 
 export const NO_PAYMENT_ATTEMPT: PaymentAttempt = {
+  formState: 'loading',
   payClickCount: 0,
   submitting: false,
   canConfirm: null,
@@ -45,8 +50,8 @@ export const NO_PAYMENT_ATTEMPT: PaymentAttempt = {
 
 export function paymentAttemptProps(attempt: PaymentAttempt) {
   return {
+    form_state: attempt.formState,
     pay_click_count: attempt.payClickCount,
-    was_submitting: attempt.submitting,
     can_confirm: attempt.canConfirm,
     last_error_code: attempt.lastErrorCode,
   };
@@ -59,6 +64,7 @@ type Capture = (
 ) => void;
 
 const CONFIRM_SLOW_AFTER_MS = 15_000;
+const LOAD_SLOW_AFTER_MS = 15_000;
 
 function connectionType(): string | null {
   const connection = (
@@ -139,21 +145,27 @@ function PaymentInner({
   summary,
   expiresAt,
   reservationId,
+  loadAttempt,
+  scriptError,
   capture,
   onAttemptChange,
   onPaid,
   onExpired,
   onBack,
+  onRetry,
 }: {
   event: EventDetail;
   summary: PaymentSummary;
   expiresAt: string;
   reservationId: string | null;
+  loadAttempt: number;
+  scriptError: string | null;
   capture: Capture;
   onAttemptChange: (patch: Partial<PaymentAttempt>) => void;
   onPaid: () => void;
   onExpired: () => void;
   onBack: () => void;
+  onRetry: () => void;
 }) {
   const checkoutState = useCheckoutElements();
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +175,9 @@ function PaymentInner({
   const confirmStartedAtRef = useRef(0);
   const cardCompletedRef = useRef(false);
   const formLoadCapturedRef = useRef(false);
+  const [loadSlow, setLoadSlow] = useState(false);
+  const slowConfirmTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(slowConfirmTimerRef.current), []);
 
   function captureFormLoaded(props: Record<string, unknown>) {
     if (formLoadCapturedRef.current) return;
@@ -170,28 +185,55 @@ function PaymentInner({
     capture(ANALYTICS_EVENTS.checkoutPaymentFormLoaded, {
       reservation_id: reservationId,
       load_ms: Date.now() - openedAt,
+      load_attempt: loadAttempt,
       ...props,
     });
   }
 
-  const sessionError =
-    checkoutState.type === 'error' ? checkoutState.error.message : null;
-  const reportSessionError = useEffectEvent((message: string) =>
+  const loadError =
+    scriptError ??
+    (checkoutState.type === 'error' ? checkoutState.error.message : null);
+  const reportLoadError = useEffectEvent((message: string) =>
     captureFormLoaded({
       loaded: false,
-      failed_at: 'session',
+      failed_at: scriptError === null ? 'session' : 'script',
       error_message: message,
     })
   );
   useEffect(() => {
-    if (sessionError) reportSessionError(sessionError);
-  }, [sessionError]);
+    if (loadError !== null) reportLoadError(loadError);
+  }, [loadError]);
+
+  const formState =
+    loadError !== null
+      ? 'error'
+      : checkoutState.type === 'success'
+        ? 'ready'
+        : 'loading';
+  const reportLoadSlow = useEffectEvent(() =>
+    capture(ANALYTICS_EVENTS.checkoutPaymentLoadSlow, {
+      reservation_id: reservationId,
+      load_attempt: loadAttempt,
+      stripe_script_loaded: 'Stripe' in window,
+      online: navigator.onLine,
+      connection_type: connectionType(),
+      visibility: document.visibilityState,
+    })
+  );
+  useEffect(() => {
+    if (formState !== 'loading') return;
+    const id = setTimeout(() => {
+      reportLoadSlow();
+      setLoadSlow(true);
+    }, LOAD_SLOW_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [formState]);
 
   const canConfirm =
     checkoutState.type === 'success' ? checkoutState.checkout.canConfirm : null;
   useEffect(() => {
-    onAttemptChange({ canConfirm, submitting });
-  }, [canConfirm, submitting, onAttemptChange]);
+    onAttemptChange({ formState, canConfirm, submitting });
+  }, [formState, canConfirm, submitting, onAttemptChange]);
 
   // A buyer who closes the tab mid-confirm never reaches the confirm-finished
   // capture, so this is the only record that they left while it was pending.
@@ -223,28 +265,47 @@ function PaymentInner({
     if (expired && !submitting) onExpired();
   }, [expired, submitting, onExpired]);
 
-  if (checkoutState.type === 'loading') {
+  if (loadError !== null) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="text-lg font-bold">
+          We couldn&rsquo;t load the payment form
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Your tickets are still held. Try again; if it keeps failing, check
+          your connection or use another network or device.
+        </p>
+        {scriptError === null && (
+          <p className="text-xs text-muted-foreground">{loadError}</p>
+        )}
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 rounded-full bg-primary px-6 py-2.5 font-semibold text-primary-foreground"
+        >
+          Try again
+        </button>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-1 text-sm font-semibold text-muted-foreground"
+        >
+          Go back
+        </button>
+      </div>
+    );
+  }
+  if (checkoutState.type !== 'success') {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3">
         <Spinner className="size-12 text-primary" />
         <p className="text-base">Loading payment…</p>
-      </div>
-    );
-  }
-  if (checkoutState.type === 'error') {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-lg font-bold">We couldn&rsquo;t start checkout</p>
-        <p className="text-sm text-muted-foreground">
-          {checkoutState.error.message}
-        </p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-2 text-sm font-semibold text-primary"
-        >
-          Go back
-        </button>
+        {loadSlow && (
+          <p className="px-6 text-center text-sm text-muted-foreground">
+            This is taking longer than usual. Reload the page, or try another
+            network or device; your tickets stay held.
+          </p>
+        )}
       </div>
     );
   }
@@ -269,7 +330,7 @@ function PaymentInner({
       seconds_left: secondsLeft,
       ms_since_opened: startedAt - openedAt,
     });
-    const slow = setTimeout(
+    const slow = (slowConfirmTimerRef.current = setTimeout(
       () =>
         capture(ANALYTICS_EVENTS.checkoutConfirmSlow, {
           ...attempt,
@@ -278,7 +339,7 @@ function PaymentInner({
           visibility: document.visibilityState,
         }),
       CONFIRM_SLOW_AFTER_MS
-    );
+    ));
     const finished = (
       outcome: 'success' | 'error' | 'threw',
       props: Record<string, unknown> = {}
@@ -303,17 +364,19 @@ function PaymentInner({
       // forever. A payment that actually went through is still fulfilled by
       // the webhook, and a refresh resumes onto it.
       console.error('[Checkout] confirm() threw:', err);
-      onAttemptChange({ lastErrorCode: 'threw' });
-      finished('threw', {
-        error_message: err instanceof Error ? err.message : String(err),
-      });
       setError(
         'We could not reach the payment service. Check your connection and try again; if you were charged, your tickets will arrive by email.'
       );
       setSubmitting(false);
+      onAttemptChange({ lastErrorCode: 'threw' });
+      finished('threw', {
+        error_message: err instanceof Error ? err.message : String(err),
+      });
       return;
     }
     if (result.type === 'error') {
+      setError(result.error.message ?? 'Your payment could not be processed.');
+      setSubmitting(false);
       const errorCode = result.error.code ?? 'unknown';
       onAttemptChange({ lastErrorCode: errorCode });
       finished('error', {
@@ -324,8 +387,6 @@ function PaymentInner({
             : null,
         error_message: result.error.message,
       });
-      setError(result.error.message ?? 'Your payment could not be processed.');
-      setSubmitting(false);
       return;
     }
     finished('success');
@@ -418,18 +479,53 @@ export default function PaymentStep({
   onExpired: () => void;
   onBack: () => void;
 }) {
+  const [stripeLoad, setStripeLoad] = useState(() => ({
+    attempt: 1,
+    promise: startStripe(),
+  }));
+  const [scriptError, setScriptError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    stripeLoad.promise.catch((err: unknown) => {
+      if (current)
+        setScriptError(err instanceof Error ? err.message : String(err));
+    });
+    return () => {
+      current = false;
+    };
+  }, [stripeLoad]);
+  // The provider never leaves "loading" when its promise rejects, so it gets
+  // null instead and the failure is shown from `scriptError`.
+  const stripeOrNull = useMemo(
+    () => stripeLoad.promise.catch(() => null),
+    [stripeLoad]
+  );
+
   return (
-    <CheckoutElementsProvider stripe={stripePromise} options={{ clientSecret }}>
+    <CheckoutElementsProvider
+      key={stripeLoad.attempt}
+      stripe={stripeOrNull}
+      options={{ clientSecret }}
+    >
       <PaymentInner
         event={event}
         summary={summary}
         expiresAt={expiresAt}
         reservationId={reservationId}
+        loadAttempt={stripeLoad.attempt}
+        scriptError={scriptError}
         capture={capture}
         onAttemptChange={onAttemptChange}
         onPaid={onPaid}
         onExpired={onExpired}
         onBack={onBack}
+        onRetry={() => {
+          setScriptError(null);
+          setStripeLoad((load) => ({
+            attempt: load.attempt + 1,
+            promise: startStripe(),
+          }));
+        }}
       />
     </CheckoutElementsProvider>
   );

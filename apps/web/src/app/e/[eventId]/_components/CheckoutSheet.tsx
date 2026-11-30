@@ -168,7 +168,12 @@ export default function CheckoutSheet({
       props?: Record<string, unknown>,
       options?: { transport: 'sendBeacon' }
     ) => {
-      posthog.capture(name, { event_id: event.id, ...props }, options);
+      // Captures run inside pay(); one that threw would strand the payment.
+      try {
+        posthog.capture(name, { event_id: event.id, ...props }, options);
+      } catch (err) {
+        console.error('[Checkout] capture failed:', err);
+      }
     },
     [posthog, event.id]
   );
@@ -414,7 +419,10 @@ export default function CheckoutSheet({
         capture(ANALYTICS_EVENTS.checkoutAbandoned, {
           checkout_step: step,
           ...(step === 'payment'
-            ? paymentAttemptProps(paymentAttemptRef.current)
+            ? {
+                ...paymentAttemptProps(paymentAttemptRef.current),
+                was_submitting: paymentAttemptRef.current.submitting,
+              }
             : {}),
         });
       }

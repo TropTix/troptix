@@ -15,7 +15,9 @@ export const ANALYTICS_EVENTS = {
   checkoutSoldOut: 'checkout_sold_out',
   /** The payment screen opened — not the Pay click, which is `checkoutPayClicked`. */
   checkoutPaymentStarted: 'checkout_payment_started',
-  /** One event for both outcomes: filter on `loaded`. */
+  /** Still on "Loading payment…" after the slow threshold. With no `checkoutPaymentFormLoaded` after it, the load hung. */
+  checkoutPaymentLoadSlow: 'checkout_payment_load_slow',
+  /** One event for both outcomes: filter on `loaded`. `failed_at` is `script`, `session` or `element`. */
   checkoutPaymentFormLoaded: 'checkout_payment_form_loaded',
   checkoutCardDetailsCompleted: 'checkout_card_details_completed',
   checkoutPayClicked: 'checkout_pay_clicked',
