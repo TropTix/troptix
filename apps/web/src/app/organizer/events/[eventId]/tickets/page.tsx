@@ -30,11 +30,10 @@ export default async function EventTicketsPage({
   const { eventId } = await params;
   const { viewAs } = await searchParams;
 
-  // Writes are self-scoped (never View-as), so the paid gate reads the actor's own
-  // org. The .catch keeps a notFound() bail below from leaving this rejection unhandled.
+  // The .catch keeps a notFound() bail below from leaving this rejection unhandled.
   const orgPromise =
     actor.kind === 'user'
-      ? findActingOrganization(prisma, actor).catch(() => null)
+      ? findActingOrganization(prisma, actor, viewAs).catch(() => null)
       : Promise.resolve(null);
 
   let view: TicketTypesView;
@@ -82,6 +81,7 @@ export default async function EventTicketsPage({
         eventId={eventId}
         eventEndsAt={new Date(view.eventEndsAt)}
         paidEventsEnabled={paidEventsEnabled}
+        viewAs={viewAs}
       />
     </div>
   );

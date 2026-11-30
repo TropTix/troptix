@@ -5,6 +5,7 @@ import type { Actor } from '../trpc/context';
 import {
   ticketTypeInputSchema,
   type TicketTypeInput,
+  type ViewAsInput,
 } from '../contracts/organizer';
 import { NotFoundError } from './_shared/errors';
 import { requireOwnedEvent } from './_shared/owned-event';
@@ -14,6 +15,7 @@ import { assertPaidTicketingAllowed } from './_shared/paid-ticketing';
 import { ticketTypeWriteFields } from './_shared/ticket-type-fields';
 import {
   eventsInScope,
+  logPlatformOwnerWrite,
   organizationInScope,
   resolveOrganizerScope,
 } from './organizer-scope';
@@ -22,10 +24,15 @@ export async function createTicketType(
   prisma: PrismaClient,
   actor: Actor,
   eventId: string,
-  input: TicketTypeInput
+  input: TicketTypeInput,
+  options: ViewAsInput = {}
 ): Promise<{ ticketTypeId: string }> {
   const data = ticketTypeInputSchema.parse(input);
-  const scope = await resolveOrganizerScope(prisma, actor);
+  const scope = await resolveOrganizerScope(
+    prisma,
+    actor,
+    options.viewAsOrganizerUserId
+  );
 
   const [, org] = await Promise.all([
     requireOwnedEvent(prisma, scope, eventId),
@@ -40,6 +47,10 @@ export async function createTicketType(
   await prisma.ticketTypes.create({
     data: { id: ticketTypeId, eventId, ...ticketTypeWriteFields(data) },
   });
+  logPlatformOwnerWrite(actor, scope, 'createTicketType', {
+    eventId,
+    ticketTypeId,
+  });
 
   return { ticketTypeId };
 }
@@ -49,10 +60,15 @@ export async function updateTicketType(
   actor: Actor,
   eventId: string,
   ticketTypeId: string,
-  input: TicketTypeInput
+  input: TicketTypeInput,
+  options: ViewAsInput = {}
 ): Promise<void> {
   const data = ticketTypeInputSchema.parse(input);
-  const scope = await resolveOrganizerScope(prisma, actor);
+  const scope = await resolveOrganizerScope(
+    prisma,
+    actor,
+    options.viewAsOrganizerUserId
+  );
 
   const [owned, org] = await Promise.all([
     prisma.ticketTypes.findFirst({
@@ -81,5 +97,9 @@ export async function updateTicketType(
   await prisma.ticketTypes.update({
     where: { id: ticketTypeId },
     data: ticketTypeWriteFields(data),
+  });
+  logPlatformOwnerWrite(actor, scope, 'updateTicketType', {
+    eventId,
+    ticketTypeId,
   });
 }

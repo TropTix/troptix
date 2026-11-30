@@ -192,9 +192,14 @@ export async function getOrganizationBySlug(
 
 export async function findActingOrganization(
   prisma: PrismaClient,
-  actor: Actor
+  actor: Actor,
+  viewAsOrganizerUserId?: string
 ) {
-  const scope = await resolveOrganizerScope(prisma, actor);
+  const scope = await resolveOrganizerScope(
+    prisma,
+    actor,
+    viewAsOrganizerUserId
+  );
   return scope.organizationId
     ? prisma.organization.findUnique({ where: { id: scope.organizationId } })
     : null;

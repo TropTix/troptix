@@ -27,7 +27,8 @@ interface ActionResult {
 
 export async function createTicketType(
   eventId: string,
-  formData: TicketTypeFormValues
+  formData: TicketTypeFormValues,
+  viewAs?: string
 ): Promise<ActionResult> {
   const validationResult = ticketTypeSchema.safeParse(formData);
   if (!validationResult.success) {
@@ -44,7 +45,8 @@ export async function createTicketType(
       prisma,
       userToActor(user),
       eventId,
-      toServiceInput(validationResult.data)
+      toServiceInput(validationResult.data),
+      { viewAsOrganizerUserId: viewAs }
     );
     revalidatePath(`/organizer/events/${eventId}/tickets`);
     // Ticket types surface only on the event detail page — listings carry no
@@ -62,7 +64,8 @@ export async function createTicketType(
 export async function updateTicketType(
   eventId: string,
   ticketTypeId: string,
-  formData: TicketTypeFormValues
+  formData: TicketTypeFormValues,
+  viewAs?: string
 ): Promise<ActionResult> {
   const validationResult = ticketTypeSchema.safeParse(formData);
   if (!validationResult.success) {
@@ -80,7 +83,8 @@ export async function updateTicketType(
       userToActor(user),
       eventId,
       ticketTypeId,
-      toServiceInput(validationResult.data)
+      toServiceInput(validationResult.data),
+      { viewAsOrganizerUserId: viewAs }
     );
     revalidatePath(`/organizer/events/${eventId}/tickets`);
     revalidateEventDetail(eventId);
