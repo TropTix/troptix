@@ -29,13 +29,20 @@ the dev ref.
 
 ## Set it up
 
-1. In the Supabase dashboard, create a **scoped** personal access token, not a
-   legacy one. Limit it to the TropTix organization and grant only:
-   - read-only access to projects
-   - **Development branches**: read and write
+1. Create a personal access token at
+   <https://supabase.com/dashboard/account/tokens>. This is an account token,
+   not one of a project's API keys. Limit it to the TropTix organization and
+   grant only:
 
-   Do not grant **Project settings**. That permission is what deleting a
-   project needs. Supabase lists what each permission covers in its
+   | Permission              | Access level   | Used for                            |
+   | ----------------------- | -------------- | ----------------------------------- |
+   | Projects (account-wide) | Read only      | Listing projects                    |
+   | Development branches    | Read and write | Listing branches and deleting stray |
+
+   Leave every other permission off. **Project settings** at Read and write is
+   what deleting a project needs. A scoped token starts with `sbp_fc`; one
+   marked **Legacy** carries everything your account can do, so do not use it.
+   Supabase lists what each permission covers in its
    [access token guide](https://supabase.com/docs/guides/platform/personal-access-tokens).
 
 2. Store it as a repository secret. The command prompts for the value:
@@ -47,7 +54,8 @@ the dev ref.
 3. Run the workflow by hand from the Actions tab with **dry_run** ticked, and
    read the summary. Check that prod and dev show as kept before you let the
    schedule run. If the run fails with a `401` or `403`, the token lacks a
-   permission; add **Production branches: read only** and try again.
+   permission; add **Production branches** at Read only, which cannot delete
+   anything, and try again.
 
 Until the secret exists, each scheduled run fails with
 `SUPABASE_ACCESS_TOKEN is not set`.
