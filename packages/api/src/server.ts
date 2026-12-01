@@ -67,6 +67,7 @@ export {
 } from './services/organizer-orders';
 export { listTicketTypes } from './services/organizer-ticket-types';
 export { createEvent, updateEvent } from './services/organizer-event-write';
+export { recordOrganizerActivity } from './services/_shared/organizer-activity';
 export {
   createTicketType,
   updateTicketType,

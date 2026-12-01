@@ -6,6 +6,7 @@ import prisma from '@/server/prisma';
 import { updateOrganizationProfile } from '@troptix/api/server';
 import { getUserFromIdTokenCookie } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import {
   organizationProfileSchema,
   OrganizationProfileValues,
@@ -35,16 +36,21 @@ export async function saveOrganizationProfile(
   }
 
   const d = parsed.data;
-  const result = await updateOrganizationProfile(prisma, userToActor(user), {
-    displayName: d.displayName,
-    slug: d.slug,
-    logoUrl: d.logoUrl ?? null,
-    bio: d.bio ?? null,
-    website: d.website ?? null,
-    instagram: d.instagram ?? null,
-    twitter: d.twitter ?? null,
-    linkedin: d.linkedin ?? null,
-  });
+  const result = await updateOrganizationProfile(
+    prisma,
+    userToActor(user),
+    {
+      displayName: d.displayName,
+      slug: d.slug,
+      logoUrl: d.logoUrl ?? null,
+      bio: d.bio ?? null,
+      website: d.website ?? null,
+      instagram: d.instagram ?? null,
+      twitter: d.twitter ?? null,
+      linkedin: d.linkedin ?? null,
+    },
+    { activity: organizerActivityLog() }
+  );
 
   if (!result.ok) {
     const error =

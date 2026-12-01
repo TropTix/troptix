@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { PostHog } from 'posthog-node';
 import {
   ANALYTICS_EVENTS,
@@ -5,9 +6,11 @@ import {
   EMAIL_EVENTS,
   type CheckoutAnalytics,
   type OrderCompletedProps,
+  type OrganizerActivity,
+  type OrganizerActivityLog,
 } from '@troptix/api/analytics';
 
-async function captureAnonymous(
+async function capture(
   distinctId: string,
   event: string,
   properties: Record<string, unknown>
@@ -22,14 +25,51 @@ async function captureAnonymous(
     requestTimeout: 3000,
   });
   try {
-    client.capture({
-      distinctId,
-      event,
-      properties: { ...properties, $process_person_profile: false },
-    });
+    client.capture({ distinctId, event, properties });
   } finally {
     await client.shutdown().catch(() => {});
   }
+}
+
+function captureAnonymous(
+  distinctId: string,
+  event: string,
+  properties: Record<string, unknown>
+): Promise<void> {
+  return capture(distinctId, event, {
+    ...properties,
+    $process_person_profile: false,
+  });
+}
+
+/**
+ * Captures after the response, so a save never waits on PostHog. The distinct
+ * id is the user id the browser identifies with, so the action lands on that
+ * person's timeline.
+ */
+export function organizerActivityLog(): OrganizerActivityLog {
+  return {
+    record(activity: OrganizerActivity) {
+      after(() =>
+        capture(activity.actorUserId, activity.action, {
+          actor_user_id: activity.actorUserId,
+          organizer_user_id: activity.organizerUserId,
+          organization_id: activity.organizationId,
+          via_view_as: activity.actorUserId !== activity.organizerUserId,
+          event_id: activity.eventId,
+          event_name: activity.eventName,
+          ticket_type_id: activity.ticketTypeId,
+          ticket_type_name: activity.ticketTypeName,
+          changed_fields: activity.changes
+            ? Object.keys(activity.changes)
+            : undefined,
+          changes: activity.changes,
+          values: activity.values,
+          ...activity.details,
+        }).catch(() => {})
+      );
+    },
+  };
 }
 
 export function captureUnprovisionedAuthUser(

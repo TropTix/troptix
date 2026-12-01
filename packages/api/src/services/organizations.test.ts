@@ -1,5 +1,5 @@
 import type { Actor } from '../trpc/context';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@troptix/db';
 import {
   ensureOrganizationForUser,
@@ -332,6 +332,26 @@ describe('updateOrganizationProfile', () => {
     expect(a.displayName).toBe('Island Vibes Collective');
     expect(a.bio).toBe('Soca everywhere');
     expect(a.instagram).toBeNull();
+  });
+
+  it('records only the profile fields a save changed', async () => {
+    const record = vi.fn();
+    const { prisma } = makeFake(seed());
+    await updateOrganizationProfile(
+      prisma,
+      actorOf('u1'),
+      { ...base, displayName: 'Island Vibes Collective' },
+      { activity: { record } }
+    );
+    expect(record).toHaveBeenCalledOnce();
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_organization_updated',
+      actorUserId: 'u1',
+      organizationId: 'a',
+    });
+    expect(record.mock.calls[0][0].changes.displayName.to).toBe(
+      'Island Vibes Collective'
+    );
   });
 
   it('allows keeping the current slug (no false "taken")', async () => {

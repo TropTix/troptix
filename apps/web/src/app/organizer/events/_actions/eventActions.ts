@@ -7,6 +7,7 @@ import { revalidateEventPublicPages } from '@/server/revalidateEventPages';
 import { eventFormSchema, EventFormValues } from '@/lib/schemas/eventSchema';
 import { getServerUser } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import { ZodError } from 'zod';
 import {
   createEvent as createEventService,
@@ -42,19 +43,24 @@ export async function createEvent(
   }
 
   try {
-    const { eventId } = await createEventService(prisma, userToActor(user), {
-      ...toEventFields(data),
-      ticketTypes: (data.tickets ?? []).map((ticket) => ({
-        name: ticket.name,
-        description: ticket.description,
-        priceCents: toCents(ticket.price),
-        capacity: ticket.capacity,
-        maxPurchasePerUser: ticket.maxPurchasePerUser,
-        saleStartsAt: ticket.saleStartsAt,
-        saleEndsAt: ticket.saleEndsAt,
-        ticketingFees: ticket.ticketingFees,
-      })),
-    });
+    const { eventId } = await createEventService(
+      prisma,
+      userToActor(user),
+      {
+        ...toEventFields(data),
+        ticketTypes: (data.tickets ?? []).map((ticket) => ({
+          name: ticket.name,
+          description: ticket.description,
+          priceCents: toCents(ticket.price),
+          capacity: ticket.capacity,
+          maxPurchasePerUser: ticket.maxPurchasePerUser,
+          saleStartsAt: ticket.saleStartsAt,
+          saleEndsAt: ticket.saleEndsAt,
+          ticketingFees: ticket.ticketingFees,
+        })),
+      },
+      { activity: organizerActivityLog() }
+    );
 
     revalidatePath('/organizer/events');
     return { success: true, eventId };
@@ -91,7 +97,8 @@ export async function updateEvent(
       prisma,
       userToActor(user),
       eventId,
-      toEventFields(data)
+      toEventFields(data),
+      { activity: organizerActivityLog() }
     );
 
     revalidatePath('/organizer/events');

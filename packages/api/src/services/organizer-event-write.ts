@@ -3,6 +3,7 @@
 import type { PrismaClient } from '@troptix/db';
 import { Prisma } from '@troptix/db';
 import type { Actor } from '../trpc/context';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
 import {
   createEventInputSchema,
   updateEventInputSchema,
@@ -11,6 +12,12 @@ import {
 } from '../contracts/organizer';
 import { generateId } from './_shared/ids';
 import { NotFoundError } from './_shared/errors';
+import {
+  compactValues,
+  diffFields,
+  recordOrganizerActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { assertPaidTicketingAllowed } from './_shared/paid-ticketing';
 import { ticketTypeWriteFields } from './_shared/ticket-type-fields';
 import {
@@ -23,7 +30,8 @@ import { ensureOrganizationForUser } from './organizations';
 export async function createEvent(
   prisma: PrismaClient,
   actor: Actor,
-  input: CreateEventInput
+  input: CreateEventInput,
+  options: ActivityOption = {}
 ): Promise<{ eventId: string }> {
   const data = createEventInputSchema.parse(input);
   const scope = await resolveOrganizerScope(prisma, actor);
@@ -33,6 +41,11 @@ export async function createEvent(
   assertPaidTicketingAllowed(org, ticketTypes);
 
   const eventId = generateId();
+  const ticketTypeRows = ticketTypes.map((ticketType) => ({
+    id: generateId(),
+    eventId,
+    ...ticketTypeWriteFields(ticketType),
+  }));
 
   await prisma.$transaction(async (tx) => {
     await tx.events.create({
@@ -46,16 +59,30 @@ export async function createEvent(
       },
     });
 
-    if (ticketTypes.length > 0) {
-      await tx.ticketTypes.createMany({
-        data: ticketTypes.map((ticketType) => ({
-          id: generateId(),
-          eventId,
-          ...ticketTypeWriteFields(ticketType),
-        })),
-      });
+    if (ticketTypeRows.length > 0) {
+      await tx.ticketTypes.createMany({ data: ticketTypeRows });
     }
   });
+
+  // The org is resolved after the scope, so a first event has no scoped org yet.
+  const actingScope = { ...scope, organizationId: org.id };
+  await recordOrganizerActivity(options.activity, actor, actingScope, {
+    action: ORGANIZER_EVENTS.eventCreated,
+    eventId,
+    eventName: data.name,
+    values: compactValues(loggedEventValues(data)),
+  });
+  for (const row of ticketTypeRows) {
+    const { id, eventId: _eventId, price: _price, ...values } = row;
+    await recordOrganizerActivity(options.activity, actor, actingScope, {
+      action: ORGANIZER_EVENTS.ticketTypeCreated,
+      eventId,
+      eventName: data.name,
+      ticketTypeId: id,
+      ticketTypeName: values.name,
+      values: compactValues(values),
+    });
+  }
 
   return { eventId };
 }
@@ -64,14 +91,18 @@ export async function updateEvent(
   prisma: PrismaClient,
   actor: Actor,
   eventId: string,
-  input: UpdateEventInput
+  input: UpdateEventInput,
+  options: ActivityOption = {}
 ): Promise<{ organizationSlug: string }> {
   const data = updateEventInputSchema.parse(input);
   const scope = await resolveOrganizerScope(prisma, actor);
 
   const event = await prisma.events.findFirst({
     where: { id: eventId, ...eventsInScope(scope) },
-    select: { organization: { select: { slug: true, displayName: true } } },
+    select: {
+      ...loggedEventFields,
+      organization: { select: { slug: true, displayName: true } },
+    },
   });
   if (!event) {
     throw new NotFoundError('Event not found');
@@ -81,6 +112,16 @@ export async function updateEvent(
     where: { id: eventId },
     data: { organizer: event.organization.displayName, ...eventFields(data) },
   });
+
+  const changes = diffFields(event, loggedEventValues(data));
+  if (Object.keys(changes).length > 0) {
+    await recordOrganizerActivity(options.activity, actor, scope, {
+      action: ORGANIZER_EVENTS.eventUpdated,
+      eventId,
+      eventName: data.name,
+      changes,
+    });
+  }
 
   return { organizationSlug: event.organization.slug };
 }
@@ -103,6 +144,28 @@ async function resolveOrganization(
     ownerUserId: scope.userId,
     displayName: user?.email ?? '',
   });
+}
+
+const loggedEventFields = {
+  name: true,
+  description: true,
+  isPrivate: true,
+  hidePrice: true,
+  startsAt: true,
+  endsAt: true,
+  venue: true,
+  address: true,
+  country: true,
+  countryCode: true,
+  latitude: true,
+  longitude: true,
+  imageUrl: true,
+  pageTheme: true,
+  flyerPalette: true,
+} satisfies Prisma.EventsSelect;
+
+function loggedEventValues(data: UpdateEventInput) {
+  return { ...eventFields(data), flyerPalette: data.flyerPalette };
 }
 
 function eventFields(data: UpdateEventInput) {

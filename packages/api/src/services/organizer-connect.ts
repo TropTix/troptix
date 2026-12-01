@@ -12,7 +12,12 @@ import type {
   ConnectSetup,
   ConnectState,
 } from '../contracts/payouts';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
 import { NotFoundError, UnauthorizedError } from './_shared/errors';
+import {
+  recordActorActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { ensureOrganizationForUser } from './organizations';
 import { organizationInScope, resolveOrganizerScope } from './organizer-scope';
 
@@ -250,7 +255,8 @@ export async function startStripeOnboarding(
   prisma: PrismaClient,
   stripe: Stripe,
   actor: Actor,
-  input: { baseUrl: string }
+  input: { baseUrl: string },
+  options: ActivityOption = {}
 ): Promise<{ url: string }> {
   const org = await ownedOrg(prisma, actor, { provision: true });
   const accountId =
@@ -259,6 +265,13 @@ export async function startStripeOnboarding(
   const link = await stripe.v2.core.accountLinks.create(
     onboardingLink(accountId, input.baseUrl)
   );
+  await recordActorActivity(options.activity, actor, org.id, {
+    action: ORGANIZER_EVENTS.stripeOnboardingStarted,
+    details: {
+      stripe_account_id: accountId,
+      stripe_account_created: !org.stripeAccountId,
+    },
+  });
   return { url: link.url };
 }
 
@@ -299,9 +312,24 @@ export async function finishStripeOnboardingReturn(
   prisma: PrismaClient,
   stripe: Stripe,
   actor: Actor,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options: ActivityOption = {}
 ): Promise<ConnectReturnOutcome> {
   const org = await ownedOrg(prisma, actor);
+  const outcome = await readOnboardingOutcome(prisma, stripe, org, now);
+  await recordActorActivity(options.activity, actor, org.id, {
+    action: ORGANIZER_EVENTS.stripeOnboardingReturned,
+    details: { stripe_account_id: org.stripeAccountId, outcome },
+  });
+  return outcome;
+}
+
+async function readOnboardingOutcome(
+  prisma: PrismaClient,
+  stripe: Stripe,
+  org: ConnectOrg,
+  now: Date
+): Promise<ConnectReturnOutcome> {
   if (!org.stripeAccountId) return 'incomplete';
   let status: string | undefined;
   try {

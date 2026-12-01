@@ -16,6 +16,11 @@ import {
   PayoutTermsNotAcceptedError,
   UnauthorizedError,
 } from './_shared/errors';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
+import {
+  recordOrganizerActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { calculateFeesCents } from './_shared/fees';
 import { toCents } from './_shared/organizerMapping';
 import {
@@ -258,7 +263,8 @@ export async function requestPayout(
   prisma: PrismaClient,
   actor: Actor,
   input: RequestPayoutInput,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options: ActivityOption = {}
 ): Promise<OrganizerPayoutRequest> {
   if (actor.kind !== 'user') {
     throw new UnauthorizedError('Sign in to request a payout');
@@ -304,6 +310,14 @@ export async function requestPayout(
         note: input.note?.trim() || null,
       },
     });
+    await recordOrganizerActivity(options.activity, actor, scope, {
+      action: ORGANIZER_EVENTS.payoutRequested,
+      details: {
+        payout_request_id: created.id,
+        amount_cents: created.amountCents,
+        available_cents: balances.availableCents,
+      },
+    });
     return toRequestDto(created);
   } catch (err) {
     if ((err as { code?: string }).code === 'P2002') {
@@ -316,7 +330,8 @@ export async function requestPayout(
 export async function cancelPayoutRequest(
   prisma: PrismaClient,
   actor: Actor,
-  input: CancelPayoutRequestInput
+  input: CancelPayoutRequestInput,
+  options: ActivityOption = {}
 ): Promise<void> {
   if (actor.kind !== 'user') {
     throw new UnauthorizedError('Sign in to cancel a payout request');
@@ -335,4 +350,8 @@ export async function cancelPayoutRequest(
   if (updated.count === 0) {
     throw new NotFoundError('No open payout request to cancel');
   }
+  await recordOrganizerActivity(options.activity, actor, scope, {
+    action: ORGANIZER_EVENTS.payoutRequestCancelled,
+    details: { payout_request_id: input.id },
+  });
 }

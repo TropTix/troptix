@@ -432,3 +432,35 @@ describe('createStripeDashboardLink', () => {
     expect(calls.login).toEqual(['acct_1']);
   });
 });
+
+describe('Stripe onboarding activity', () => {
+  it('records the start, and whether it created the account', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ stripeAccountId: 'acct_1' });
+    const { stripe } = fakeStripe();
+    await startStripeOnboarding(
+      prisma,
+      stripe,
+      OWNER,
+      { baseUrl: BASE },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_stripe_onboarding_started',
+      details: { stripe_account_id: 'acct_1', stripe_account_created: false },
+    });
+  });
+
+  it('records the outcome of the return from Stripe', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ stripeAccountId: 'acct_1' });
+    const { stripe } = fakeStripe({ status: 'active' });
+    await finishStripeOnboardingReturn(prisma, stripe, OWNER, NOW, {
+      activity: { record },
+    });
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_stripe_onboarding_returned',
+      details: { stripe_account_id: 'acct_1', outcome: 'active' },
+    });
+  });
+});

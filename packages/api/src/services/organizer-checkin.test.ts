@@ -1,5 +1,5 @@
 import { ownedOrganizations } from './_shared/owned-organizations.fixtures';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';
 import {
@@ -271,5 +271,24 @@ describe('toggleTicketCheckIn', () => {
     });
     expect(updated.status).toBe('AVAILABLE');
     expect(updated.checkinTimestamp).toBeNull();
+  });
+});
+
+describe('toggleTicketCheckIn activity', () => {
+  it('records the manual check-in with its event and direction', async () => {
+    const record = vi.fn();
+    const { events, tickets } = seed();
+    const prisma = makeFakePrisma(events, tickets);
+    const updated = await toggleTicketCheckIn(
+      prisma,
+      owner,
+      { ticketId: 't1' },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_ticket_check_in_toggled',
+      eventId: updated.eventId,
+      details: { ticket_id: 't1', checked_in: true },
+    });
   });
 });

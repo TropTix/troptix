@@ -1,6 +1,9 @@
 jest.mock('next/cache', () => ({ revalidatePath: jest.fn() }));
 jest.mock('@/server/authUser', () => ({ getUserFromIdTokenCookie: jest.fn() }));
 jest.mock('@/server/prisma', () => ({ __esModule: true, default: {} }));
+jest.mock('@/server/lib/analytics', () => ({
+  organizerActivityLog: () => ({ record: jest.fn() }),
+}));
 jest.mock('@troptix/api/server', () => {
   class NotFoundError extends Error {}
   class ConflictError extends Error {}

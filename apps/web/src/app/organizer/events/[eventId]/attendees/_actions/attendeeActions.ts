@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import prisma from '@/server/prisma';
 import { getUserFromIdTokenCookie } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import {
   toggleTicketCheckIn,
   ConflictError,
@@ -17,9 +18,12 @@ export async function toggleTicketStatus(ticketId: string) {
       throw new Error('User not authenticated');
     }
 
-    const updatedTicket = await toggleTicketCheckIn(prisma, userToActor(user), {
-      ticketId,
-    });
+    const updatedTicket = await toggleTicketCheckIn(
+      prisma,
+      userToActor(user),
+      { ticketId },
+      { activity: organizerActivityLog() }
+    );
 
     revalidatePath(`/organizer/events/${updatedTicket.eventId}/attendees`);
 

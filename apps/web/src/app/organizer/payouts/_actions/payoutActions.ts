@@ -6,6 +6,7 @@ import prisma from '@/server/prisma';
 import { getServerUser } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
 import { stripe } from '@/server/lib/stripe';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import { isFlagEnabled } from '@/server/lib/featureFlags';
 import { getRequestOrigin } from '@/server/lib/requestOrigin';
 import {
@@ -50,7 +51,13 @@ export async function requestPayout(
   }
 
   try {
-    await requestPayoutService(prisma, userToActor(user), parsed.data);
+    await requestPayoutService(
+      prisma,
+      userToActor(user),
+      parsed.data,
+      undefined,
+      { activity: organizerActivityLog() }
+    );
     revalidatePath('/organizer/payouts');
     return { success: true };
   } catch (error) {
@@ -72,7 +79,13 @@ export async function acceptPayoutTerms(
   }
 
   try {
-    await acceptPayoutTermsService(prisma, userToActor(user), parsed.data);
+    await acceptPayoutTermsService(
+      prisma,
+      userToActor(user),
+      parsed.data,
+      undefined,
+      { activity: organizerActivityLog() }
+    );
     revalidatePath('/organizer/payouts');
     return { success: true };
   } catch (error) {
@@ -98,7 +111,9 @@ export async function cancelPayoutRequest(id: string): Promise<ActionResult> {
   }
 
   try {
-    await cancelPayoutRequestService(prisma, userToActor(user), parsed.data);
+    await cancelPayoutRequestService(prisma, userToActor(user), parsed.data, {
+      activity: organizerActivityLog(),
+    });
     revalidatePath('/organizer/payouts');
     return { success: true };
   } catch (error) {
@@ -130,7 +145,8 @@ export async function startStripeOnboarding(): Promise<ActionResult> {
       prisma,
       stripe,
       userToActor(user),
-      { baseUrl: await getRequestOrigin() }
+      { baseUrl: await getRequestOrigin() },
+      { activity: organizerActivityLog() }
     ));
   } catch (error) {
     return failure(error, 'Could not start Stripe setup. Please try again.');
