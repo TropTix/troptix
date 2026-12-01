@@ -108,3 +108,23 @@ describe('payout terms', () => {
     ).rejects.toThrow(NotFoundError);
   });
 });
+
+describe('payout terms activity', () => {
+  it('records who accepted which version', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma();
+    await acceptPayoutTerms(
+      prisma,
+      OWNER,
+      { version: PAYOUT_TERMS.version },
+      NOW,
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_payout_terms_accepted',
+      actorUserId: OWNER.kind === 'user' ? OWNER.userId : undefined,
+      organizationId: 'org-1',
+      details: { terms_version: PAYOUT_TERMS.version },
+    });
+  });
+});

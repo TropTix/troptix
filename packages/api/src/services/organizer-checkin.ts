@@ -2,7 +2,12 @@
 // until the app rebuild retires it, guard changes must land in both places.
 import { TicketStatus, type PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
 import { ConflictError, NotFoundError } from './_shared/errors';
+import {
+  recordOrganizerActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { requireOwnedEvent } from './_shared/owned-event';
 import { eventsInScope, resolveOrganizerScope } from './organizer-scope';
 
@@ -64,7 +69,8 @@ export async function scanTicket(
 export async function toggleTicketCheckIn(
   prisma: PrismaClient,
   actor: Actor,
-  input: { ticketId: string }
+  input: { ticketId: string },
+  options: ActivityOption = {}
 ) {
   const scope = await resolveOrganizerScope(prisma, actor);
 
@@ -102,5 +108,10 @@ export async function toggleTicketCheckIn(
   if (!updated) {
     throw new ConflictError('Someone else just changed this ticket');
   }
+  await recordOrganizerActivity(options.activity, actor, scope, {
+    action: ORGANIZER_EVENTS.ticketCheckInToggled,
+    eventId: updated.eventId,
+    details: { ticket_id: updated.id, checked_in: checkingIn },
+  });
   return updated;
 }

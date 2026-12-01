@@ -6,6 +6,7 @@ import { getServerUser } from '@/server/authUser';
 import type { Actor } from '@troptix/api/server';
 import { userToActor } from '@/server/actor';
 import { stripe } from '@/server/lib/stripe';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import { formatCents } from '@/lib/dateUtils';
 import {
   resolvePayoutRequestInputSchema,
@@ -38,7 +39,9 @@ export async function resolvePayoutRequest(
   input: ResolvePayoutRequestInput
 ): Promise<ActionResult> {
   return run(resolvePayoutRequestInputSchema.safeParse(input), (actor, data) =>
-    resolvePayoutRequestService(prisma, actor, data)
+    resolvePayoutRequestService(prisma, actor, data, {
+      activity: organizerActivityLog(),
+    })
   );
 }
 
@@ -46,7 +49,9 @@ export async function sendPayoutViaStripe(
   input: SendPayoutViaStripeInput
 ): Promise<ActionResult> {
   return run(sendPayoutViaStripeInputSchema.safeParse(input), (actor, data) =>
-    sendPayoutViaStripeService(prisma, stripe, actor, data)
+    sendPayoutViaStripeService(prisma, stripe, actor, data, undefined, {
+      activity: organizerActivityLog(),
+    })
   );
 }
 
@@ -54,7 +59,9 @@ export async function setPayoutSetupStep(
   input: SetPayoutSetupStepInput
 ): Promise<ActionResult> {
   return run(setPayoutSetupStepInputSchema.safeParse(input), (actor, data) =>
-    setPayoutSetupStepService(prisma, actor, data)
+    setPayoutSetupStepService(prisma, actor, data, {
+      activity: organizerActivityLog(),
+    })
   );
 }
 
@@ -62,7 +69,9 @@ export async function setPayoutPolicy(
   input: SetPayoutPolicyInput
 ): Promise<ActionResult> {
   return run(setPayoutPolicyInputSchema.safeParse(input), (actor, data) =>
-    setPayoutPolicyService(prisma, actor, data)
+    setPayoutPolicyService(prisma, actor, data, {
+      activity: organizerActivityLog(),
+    })
   );
 }
 

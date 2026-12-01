@@ -288,3 +288,101 @@ describe('updateTicketType', () => {
     expect(call.data.eventId).toBeUndefined();
   });
 });
+
+describe('ticket type activity', () => {
+  const stored = {
+    id: 't1',
+    price: 0,
+    priceCents: 0,
+    name: 'General Admission',
+    description: '',
+    ticketType: 'FREE',
+    capacity: 100,
+    maxPurchasePerUser: 10,
+    saleStartsAt: new Date('2026-08-01T00:00:00.000Z'),
+    saleEndsAt: new Date('2026-08-10T00:00:00.000Z'),
+    ticketingFees: 'PASS_TICKET_FEES',
+    accessCode: null,
+  };
+
+  it('records a new ticket type with who added it and what was written', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma();
+    const { ticketTypeId } = await createTicketType(
+      prisma,
+      OWNER,
+      'e1',
+      input(),
+      { activity: { record } }
+    );
+
+    expect(record).toHaveBeenCalledOnce();
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_ticket_type_created',
+      actorUserId: 'owner-1',
+      organizerUserId: 'owner-1',
+      organizationId: 'org-1',
+      eventId: 'e1',
+      ticketTypeId,
+      ticketTypeName: 'General Admission',
+      values: { capacity: 100, priceCents: 0 },
+    });
+    expect(record.mock.calls[0][0].values).not.toHaveProperty('price');
+  });
+
+  it('records only the fields an edit changed, before and after', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ ticketType: stored });
+    await updateTicketType(
+      prisma,
+      OWNER,
+      'e1',
+      't1',
+      input({ capacity: 250, name: 'Early Bird' }),
+      { activity: { record } }
+    );
+
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_ticket_type_updated',
+      ticketTypeId: 't1',
+      ticketTypeName: 'Early Bird',
+    });
+    expect(record.mock.calls[0][0].changes).toEqual({
+      name: { from: 'General Admission', to: 'Early Bird' },
+      capacity: { from: 100, to: 250 },
+    });
+  });
+
+  it('records nothing for a save that changed nothing', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ ticketType: stored });
+    await updateTicketType(prisma, OWNER, 'e1', 't1', input(), {
+      activity: { record },
+    });
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('names the Platform Owner as the actor under View-as', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ platformOwner: true });
+    await createTicketType(prisma, OWNER, 'e1', input(), {
+      viewAsOrganizerUserId: 'organizer-2',
+      activity: { record },
+    });
+    expect(record.mock.calls[0][0]).toMatchObject({
+      actorUserId: 'owner-1',
+      organizerUserId: 'organizer-2',
+    });
+    info.mockRestore();
+  });
+
+  it('keeps the write when the capture fails', async () => {
+    const record = vi.fn().mockRejectedValue(new Error('posthog down'));
+    const { prisma, ticketTypesCreate } = fakePrisma();
+    await expect(
+      createTicketType(prisma, OWNER, 'e1', input(), { activity: { record } })
+    ).resolves.toMatchObject({ ticketTypeId: expect.any(String) });
+    expect(ticketTypesCreate).toHaveBeenCalledOnce();
+  });
+});

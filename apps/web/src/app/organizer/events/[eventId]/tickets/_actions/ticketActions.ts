@@ -11,6 +11,7 @@ import {
 } from '@/lib/schemas/ticketSchema';
 import { getServerUser } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import {
   createTicketType as createTicketTypeService,
   updateTicketType as updateTicketTypeService,
@@ -46,7 +47,7 @@ export async function createTicketType(
       userToActor(user),
       eventId,
       toServiceInput(validationResult.data),
-      { viewAsOrganizerUserId: viewAs }
+      { viewAsOrganizerUserId: viewAs, activity: organizerActivityLog() }
     );
     revalidatePath(`/organizer/events/${eventId}/tickets`);
     // Ticket types surface only on the event detail page — listings carry no
@@ -84,7 +85,7 @@ export async function updateTicketType(
       eventId,
       ticketTypeId,
       toServiceInput(validationResult.data),
-      { viewAsOrganizerUserId: viewAs }
+      { viewAsOrganizerUserId: viewAs, activity: organizerActivityLog() }
     );
     revalidatePath(`/organizer/events/${eventId}/tickets`);
     revalidateEventDetail(eventId);

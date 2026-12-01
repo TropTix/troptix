@@ -2,6 +2,7 @@
 // and corrupts nothing, so no guard belongs here.
 import type { PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
 import {
   ticketTypeInputSchema,
   type TicketTypeInput,
@@ -10,6 +11,12 @@ import {
 import { NotFoundError } from './_shared/errors';
 import { requireOwnedEvent } from './_shared/owned-event';
 import { generateId } from './_shared/ids';
+import {
+  compactValues,
+  diffFields,
+  recordOrganizerActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { toCents } from './_shared/organizerMapping';
 import { assertPaidTicketingAllowed } from './_shared/paid-ticketing';
 import { ticketTypeWriteFields } from './_shared/ticket-type-fields';
@@ -25,7 +32,7 @@ export async function createTicketType(
   actor: Actor,
   eventId: string,
   input: TicketTypeInput,
-  options: ViewAsInput = {}
+  options: ViewAsInput & ActivityOption = {}
 ): Promise<{ ticketTypeId: string }> {
   const data = ticketTypeInputSchema.parse(input);
   const scope = await resolveOrganizerScope(
@@ -44,12 +51,20 @@ export async function createTicketType(
   );
 
   const ticketTypeId = generateId();
+  const fields = ticketTypeWriteFields(data);
   await prisma.ticketTypes.create({
-    data: { id: ticketTypeId, eventId, ...ticketTypeWriteFields(data) },
+    data: { id: ticketTypeId, eventId, ...fields },
   });
   logPlatformOwnerWrite(actor, scope, 'createTicketType', {
     eventId,
     ticketTypeId,
+  });
+  await recordOrganizerActivity(options.activity, actor, scope, {
+    action: ORGANIZER_EVENTS.ticketTypeCreated,
+    eventId,
+    ticketTypeId,
+    ticketTypeName: fields.name,
+    values: compactValues(loggedValues(fields)),
   });
 
   return { ticketTypeId };
@@ -61,7 +76,7 @@ export async function updateTicketType(
   eventId: string,
   ticketTypeId: string,
   input: TicketTypeInput,
-  options: ViewAsInput = {}
+  options: ViewAsInput & ActivityOption = {}
 ): Promise<void> {
   const data = ticketTypeInputSchema.parse(input);
   const scope = await resolveOrganizerScope(
@@ -77,7 +92,20 @@ export async function updateTicketType(
         eventId,
         event: eventsInScope(scope),
       },
-      select: { id: true, price: true, priceCents: true },
+      select: {
+        id: true,
+        price: true,
+        priceCents: true,
+        name: true,
+        description: true,
+        ticketType: true,
+        capacity: true,
+        maxPurchasePerUser: true,
+        saleStartsAt: true,
+        saleEndsAt: true,
+        ticketingFees: true,
+        accessCode: true,
+      },
     }),
     prisma.organization.findFirst({ where: organizationInScope(scope) }),
   ]);
@@ -94,12 +122,35 @@ export async function updateTicketType(
     );
   }
 
+  const fields = ticketTypeWriteFields(data);
   await prisma.ticketTypes.update({
     where: { id: ticketTypeId },
-    data: ticketTypeWriteFields(data),
+    data: fields,
   });
   logPlatformOwnerWrite(actor, scope, 'updateTicketType', {
     eventId,
     ticketTypeId,
   });
+
+  const changes = diffFields(
+    { ...owned, priceCents: storedPriceCents },
+    loggedValues(fields)
+  );
+  if (Object.keys(changes).length > 0) {
+    await recordOrganizerActivity(options.activity, actor, scope, {
+      action: ORGANIZER_EVENTS.ticketTypeUpdated,
+      eventId,
+      ticketTypeId,
+      ticketTypeName: fields.name,
+      changes,
+    });
+  }
+}
+
+// `price` is the legacy mirror of `priceCents`; logging both would double every price change.
+function loggedValues({
+  price: _price,
+  ...values
+}: ReturnType<typeof ticketTypeWriteFields>) {
+  return values;
 }

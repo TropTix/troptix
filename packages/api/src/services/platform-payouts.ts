@@ -18,6 +18,11 @@ import {
   NotFoundError,
   StripeAccountRestrictedError,
 } from './_shared/errors';
+import { PLATFORM_EVENTS } from '../contracts/analytics';
+import {
+  recordActorActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { resolvePayoutPolicy } from './_shared/payouts';
 import { connectStateOf } from './organizer-connect';
 import { toRequestDto, toSetupState } from './organizer-payouts';
@@ -77,11 +82,12 @@ export async function sendPayoutViaStripe(
   stripe: Stripe,
   actor: Actor,
   input: SendPayoutViaStripeInput,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options: ActivityOption = {}
 ): Promise<{ transferId: string }> {
   const resolvedByUserId = await requirePlatformOwner(prisma, actor);
 
-  return prisma.$transaction(
+  const sent = await prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM "PayoutRequest" WHERE id = ${input.id} FOR UPDATE`;
       const request = await tx.payoutRequest.findUnique({
@@ -140,10 +146,24 @@ export async function sendPayoutViaStripe(
           `Transfer ${transfer.id} was sent but the request was already resolved or cancelled — reconcile by hand`
         );
       }
-      return { transferId: transfer.id };
+      return {
+        transferId: transfer.id,
+        organizationId: organization.id,
+        amountCents: request.amountCents,
+      };
     },
     { timeout: 30_000 }
   );
+
+  await recordActorActivity(options.activity, actor, sent.organizationId, {
+    action: PLATFORM_EVENTS.payoutSentViaStripe,
+    details: {
+      payout_request_id: input.id,
+      amount_cents: sent.amountCents,
+      transfer_id: sent.transferId,
+    },
+  });
+  return { transferId: sent.transferId };
 }
 
 /**
@@ -339,7 +359,8 @@ export async function reconcileStripePayouts(
 export async function resolvePayoutRequest(
   prisma: PrismaClient,
   actor: Actor,
-  input: ResolvePayoutRequestInput
+  input: ResolvePayoutRequestInput,
+  options: ActivityOption = {}
 ): Promise<void> {
   const resolvedByUserId = await requirePlatformOwner(prisma, actor);
 
@@ -366,12 +387,38 @@ export async function resolvePayoutRequest(
   if (updated.count === 0) {
     throw new ConflictError('This request was already resolved or cancelled');
   }
+
+  if (options.activity) {
+    const resolved = await prisma.payoutRequest.findUnique({
+      where: { id: input.id },
+      select: {
+        organizationId: true,
+        amountCents: true,
+        rail: true,
+      },
+    });
+    await recordActorActivity(
+      options.activity,
+      actor,
+      resolved?.organizationId ?? null,
+      {
+        action: PLATFORM_EVENTS.payoutRequestResolved,
+        details: {
+          payout_request_id: input.id,
+          outcome: input.outcome,
+          amount_cents: resolved?.amountCents,
+          rail: resolved?.rail,
+        },
+      }
+    );
+  }
 }
 
 export async function setPayoutSetupStep(
   prisma: PrismaClient,
   actor: Actor,
-  input: SetPayoutSetupStepInput
+  input: SetPayoutSetupStepInput,
+  options: ActivityOption = {}
 ): Promise<void> {
   await requirePlatformOwner(prisma, actor);
 
@@ -385,13 +432,18 @@ export async function setPayoutSetupStep(
   if (updated.count === 0) {
     throw new NotFoundError('Organization not found');
   }
+  await recordActorActivity(options.activity, actor, input.organizationId, {
+    action: PLATFORM_EVENTS.payoutSetupStepSet,
+    details: { step: input.step, done: input.done },
+  });
 }
 
 /** Custom payout timelines (graduated trust). Null resets to the platform default. */
 export async function setPayoutPolicy(
   prisma: PrismaClient,
   actor: Actor,
-  input: SetPayoutPolicyInput
+  input: SetPayoutPolicyInput,
+  options: ActivityOption = {}
 ): Promise<void> {
   await requirePlatformOwner(prisma, actor);
 
@@ -407,6 +459,14 @@ export async function setPayoutPolicy(
   if (updated.count === 0) {
     throw new NotFoundError('Organization not found');
   }
+  await recordActorActivity(options.activity, actor, input.organizationId, {
+    action: PLATFORM_EVENTS.payoutPolicySet,
+    details: {
+      release_at_sale: input.releaseAtSale,
+      holdback_percent: input.holdbackPercent,
+      holdback_days: input.holdbackDays,
+    },
+  });
 }
 
 /**

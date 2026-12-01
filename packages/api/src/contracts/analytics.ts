@@ -76,3 +76,63 @@ export type FulfilledVia = 'webhook' | 'sync' | 'free';
 export interface CheckoutAnalytics {
   orderCompleted(props: OrderCompletedProps): void | Promise<void>;
 }
+
+/** Organizer writes, captured on the server under the acting user's id. */
+export const ORGANIZER_EVENTS = {
+  eventCreated: 'organizer_event_created',
+  eventUpdated: 'organizer_event_updated',
+  eventPublished: 'organizer_event_published',
+  eventUnpublished: 'organizer_event_unpublished',
+  ticketTypeCreated: 'organizer_ticket_type_created',
+  ticketTypeUpdated: 'organizer_ticket_type_updated',
+  /** A manual override from the attendee list — not a door scan. */
+  ticketCheckInToggled: 'organizer_ticket_check_in_toggled',
+  organizationCreated: 'organizer_organization_created',
+  organizationUpdated: 'organizer_organization_updated',
+  payoutRequested: 'organizer_payout_requested',
+  payoutRequestCancelled: 'organizer_payout_request_cancelled',
+  payoutTermsAccepted: 'organizer_payout_terms_accepted',
+  stripeOnboardingStarted: 'organizer_stripe_onboarding_started',
+  /** Back from Stripe's form: filter on `outcome` (`active`, `pending`, `incomplete`). */
+  stripeOnboardingReturned: 'organizer_stripe_onboarding_returned',
+} as const;
+
+/** A Platform Owner's writes to an Organization's payouts. `organization_id` is the target. */
+export const PLATFORM_EVENTS = {
+  payoutRequestResolved: 'platform_payout_request_resolved',
+  payoutSentViaStripe: 'platform_payout_sent_via_stripe',
+  payoutSetupStepSet: 'platform_payout_setup_step_set',
+  payoutPolicySet: 'platform_payout_policy_set',
+} as const;
+
+export type OrganizerEventName =
+  | (typeof ORGANIZER_EVENTS)[keyof typeof ORGANIZER_EVENTS]
+  | (typeof PLATFORM_EVENTS)[keyof typeof PLATFORM_EVENTS];
+
+export type FieldChanges = Record<string, { from: unknown; to: unknown }>;
+
+export interface OrganizerActivity {
+  action: OrganizerEventName;
+  /** Who made the change. Differs from `organizerUserId` only under View-as. */
+  actorUserId: string;
+  organizerUserId: string;
+  organizationId: string | null;
+  eventId?: string;
+  eventName?: string;
+  ticketTypeId?: string;
+  ticketTypeName?: string;
+  /** Updates: each changed field, before and after. */
+  changes?: FieldChanges;
+  /** Creates: the values written. */
+  values?: Record<string, unknown>;
+  /** Flat, action-specific properties in snake_case, such as `payout_request_id`. */
+  details?: Record<string, unknown>;
+}
+
+/**
+ * A returned promise is awaited; rejections are swallowed by the caller — a
+ * capture can never fail the write it describes.
+ */
+export interface OrganizerActivityLog {
+  record(activity: OrganizerActivity): void | Promise<void>;
+}

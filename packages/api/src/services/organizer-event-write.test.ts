@@ -239,3 +239,80 @@ describe('updateEvent', () => {
     expect(eventsUpdate.mock.calls[0][0].data.isPrivate).toBeUndefined();
   });
 });
+
+describe('event activity', () => {
+  const { ticketTypes: _ignored, ...updateInput } = baseInput();
+  const stored = {
+    id: 'e1',
+    name: 'Sunset Cruise',
+    description: 'Boat party',
+    isPrivate: false,
+    hidePrice: false,
+    startsAt: STARTS,
+    endsAt: ENDS,
+    venue: 'Pier 9',
+    address: '9 Harbour Street, Kingston',
+    country: null,
+    countryCode: null,
+    latitude: null,
+    longitude: null,
+    imageUrl: null,
+    pageTheme: null,
+    flyerPalette: null,
+    organization: { slug: 'eman-events', displayName: 'Eman Events' },
+  };
+
+  it('records a new event, then each ticket type created with it', async () => {
+    const record = vi.fn();
+    const { prisma, ticketTypesCreateMany } = fakePrisma();
+    const { eventId } = await createEvent(
+      prisma,
+      OWNER,
+      baseInput({ ticketTypes: [ticket(0)] }),
+      { activity: { record } }
+    );
+
+    const [created, ticketType] = record.mock.calls.map(([call]) => call);
+    expect(created).toMatchObject({
+      action: 'organizer_event_created',
+      actorUserId: 'owner-1',
+      organizationId: 'org-1',
+      eventId,
+      eventName: 'Sunset Cruise',
+    });
+    expect(ticketType).toMatchObject({
+      action: 'organizer_ticket_type_created',
+      eventId,
+      ticketTypeId: ticketTypesCreateMany.mock.calls[0][0].data[0].id,
+      ticketTypeName: 'General Admission',
+    });
+  });
+
+  it('records only the fields an edit changed, before and after', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ event: stored });
+    await updateEvent(
+      prisma,
+      OWNER,
+      'e1',
+      { ...updateInput, venue: 'Pier 12' },
+      { activity: { record } }
+    );
+
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_event_updated',
+      eventId: 'e1',
+      changes: { venue: { from: 'Pier 9', to: 'Pier 12' } },
+    });
+    expect(Object.keys(record.mock.calls[0][0].changes)).toEqual(['venue']);
+  });
+
+  it('records nothing for a save that changed nothing', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ event: stored });
+    await updateEvent(prisma, OWNER, 'e1', updateInput, {
+      activity: { record },
+    });
+    expect(record).not.toHaveBeenCalled();
+  });
+});

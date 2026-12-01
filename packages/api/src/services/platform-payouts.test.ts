@@ -719,3 +719,94 @@ describe('listPayoutOrganizations', () => {
     });
   });
 });
+
+describe('platform payout activity', () => {
+  it('records a Stripe payout with the organization, amount and transfer', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({ request: OPEN_REQUEST });
+    const { stripe } = fakeStripe();
+    await sendPayoutViaStripe(
+      prisma,
+      stripe,
+      STAFF,
+      { id: 'req-1' },
+      undefined,
+      {
+        activity: { record },
+      }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'platform_payout_sent_via_stripe',
+      actorUserId: 'staff-1',
+      organizationId: OPEN_REQUEST.organization.id,
+      details: {
+        payout_request_id: 'req-1',
+        amount_cents: OPEN_REQUEST.amountCents,
+        transfer_id: 'tr_new',
+      },
+    });
+  });
+
+  it('records a manual resolution with its outcome', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma({
+      request: {
+        organizationId: 'org-1',
+        amountCents: 5000,
+        rail: 'MERCURY',
+      },
+    });
+    await resolvePayoutRequest(
+      prisma,
+      STAFF,
+      { id: 'req-1', outcome: 'PAID', reference: 'MERC-123' },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'platform_payout_request_resolved',
+      organizationId: 'org-1',
+      details: { outcome: 'PAID', amount_cents: 5000, rail: 'MERCURY' },
+    });
+    expect(record.mock.calls[0][0].details).not.toHaveProperty('reference');
+  });
+
+  it('records a policy change against the target organization', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma();
+    await setPayoutPolicy(
+      prisma,
+      STAFF,
+      {
+        organizationId: 'org-1',
+        releaseAtSale: true,
+        holdbackPercent: 10,
+        holdbackDays: null,
+      },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'platform_payout_policy_set',
+      organizationId: 'org-1',
+      details: {
+        release_at_sale: true,
+        holdback_percent: 10,
+        holdback_days: null,
+      },
+    });
+  });
+
+  it('records a setup step', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma();
+    await setPayoutSetupStep(
+      prisma,
+      STAFF,
+      { organizationId: 'org-1', step: 'meeting', done: true },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'platform_payout_setup_step_set',
+      details: { step: 'meeting', done: true },
+    });
+  });
+});

@@ -332,6 +332,36 @@ describe('requestPayout', () => {
     expect(result.status).toBe('REQUESTED');
   });
 
+  it('records the request with who asked and how much', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma(withReleased);
+    const result = await requestPayout(
+      prisma,
+      OWNER,
+      { amountCents: 10000 },
+      NOW,
+      { activity: { record } }
+    );
+
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_payout_requested',
+      actorUserId: 'owner-1',
+      organizationId: 'org-1',
+      details: { payout_request_id: result.id, amount_cents: 10000 },
+    });
+  });
+
+  it('records nothing for a request that was refused', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma(withReleased);
+    await expect(
+      requestPayout(prisma, OWNER, { amountCents: 10001 }, NOW, {
+        activity: { record },
+      })
+    ).rejects.toThrow();
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it('rejects a user with no organization as setup-incomplete', async () => {
     const { prisma } = fakePrisma({ org: null });
     await expect(
@@ -371,5 +401,23 @@ describe('cancelPayoutRequest', () => {
     await expect(
       cancelPayoutRequest(prisma, OWNER, { id: 'req-1' })
     ).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('cancelPayoutRequest activity', () => {
+  it('records the cancelled request', async () => {
+    const record = vi.fn();
+    const { prisma } = fakePrisma();
+    await cancelPayoutRequest(
+      prisma,
+      OWNER,
+      { id: 'req-1' },
+      { activity: { record } }
+    );
+    expect(record.mock.calls[0][0]).toMatchObject({
+      action: 'organizer_payout_request_cancelled',
+      organizationId: 'org-1',
+      details: { payout_request_id: 'req-1' },
+    });
   });
 });

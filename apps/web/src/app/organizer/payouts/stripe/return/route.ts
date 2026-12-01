@@ -5,6 +5,7 @@ import prisma from '@/server/prisma';
 import { stripe } from '@/server/lib/stripe';
 import { getServerUser } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
+import { organizerActivityLog } from '@/server/lib/analytics';
 
 /**
  * Stripe's return_url is a plain GET with no state; the outcome is a live
@@ -23,7 +24,9 @@ export async function GET(req: Request) {
     outcome = await finishStripeOnboardingReturn(
       prisma,
       stripe,
-      userToActor(user)
+      userToActor(user),
+      undefined,
+      { activity: organizerActivityLog() }
     );
   } catch (err) {
     console.error('[ConnectReturn] Could not read the account:', err);

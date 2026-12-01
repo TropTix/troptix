@@ -5,7 +5,13 @@ import {
 import { getUserFromIdTokenCookie } from '@/server/authUser';
 import prisma from '@/server/prisma';
 import { resolveActingScope, userToActor } from '@/server/actor';
-import { eventsInScope, findActingOrganization } from '@troptix/api/server';
+import {
+  eventsInScope,
+  findActingOrganization,
+  recordOrganizerActivity,
+} from '@troptix/api/server';
+import { ORGANIZER_EVENTS } from '@troptix/api/analytics';
+import { organizerActivityLog } from '@/server/lib/analytics';
 import { revalidateEventPublicPages } from '@/server/revalidateEventPages';
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
@@ -30,14 +36,13 @@ export async function PATCH(
 
     // Paid ticketing is the Organization's approval, not a user role — the
     // same flag the @troptix/api write services enforce.
-    const org = await findActingOrganization(prisma, userToActor(user));
+    const actor = userToActor(user);
+    const org = await findActingOrganization(prisma, actor);
     const paidEventsEnabled = org?.paidTicketingEnabled ?? false;
 
+    const scope = await resolveActingScope(user);
     const event = await prisma.events.findFirst({
-      where: {
-        id: eventId,
-        ...eventsInScope(await resolveActingScope(user)),
-      },
+      where: { id: eventId, ...eventsInScope(scope) },
       select: {
         id: true,
         isDraft: true,
@@ -94,6 +99,13 @@ export async function PATCH(
       where: { id: eventId },
       data: { isDraft: !event.isDraft },
       select: { id: true, isDraft: true },
+    });
+    await recordOrganizerActivity(organizerActivityLog(), actor, scope, {
+      action: updatedEvent.isDraft
+        ? ORGANIZER_EVENTS.eventUnpublished
+        : ORGANIZER_EVENTS.eventPublished,
+      eventId,
+      eventName: event.name,
     });
 
     revalidatePath(`/organizer/events/${eventId}`);

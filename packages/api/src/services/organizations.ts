@@ -10,6 +10,14 @@ import { generateUniqueSlug, isValidSlug } from './_shared/slug';
 import { publicEventsWhere } from './_shared/publicEvents';
 import { toEventSummary } from './_shared/eventSummary';
 import { NotFoundError, UnauthorizedError } from './_shared/errors';
+import { ORGANIZER_EVENTS } from '../contracts/analytics';
+import {
+  compactValues,
+  diffFields,
+  recordActorActivity,
+  recordOrganizerActivity,
+  type ActivityOption,
+} from './_shared/organizer-activity';
 import { resolveOrganizerScope } from './organizer-scope';
 import type { Actor } from '../trpc/context';
 
@@ -82,7 +90,8 @@ const blankToNull = (value: string | null): string | null => {
 export async function updateOrganizationProfile(
   prisma: PrismaClient,
   actor: Actor,
-  input: UpdateOrganizationProfileInput
+  input: UpdateOrganizationProfileInput,
+  options: ActivityOption = {}
 ): Promise<UpdateOrganizationProfileResult> {
   const scope = await resolveOrganizerScope(prisma, actor);
   const org = scope.organizationId
@@ -115,10 +124,21 @@ export async function updateOrganizationProfile(
 
   try {
     if (org) {
+      const changes = diffFields(org, data);
       await prisma.organization.update({ where: { id: org.id }, data });
+      if (Object.keys(changes).length > 0) {
+        await recordOrganizerActivity(options.activity, actor, scope, {
+          action: ORGANIZER_EVENTS.organizationUpdated,
+          changes,
+        });
+      }
     } else if (!scope.organizationId) {
-      await prisma.organization.create({
+      const created = await prisma.organization.create({
         data: { ownerUserId: scope.userId, ...data },
+      });
+      await recordActorActivity(options.activity, actor, created.id, {
+        action: ORGANIZER_EVENTS.organizationCreated,
+        values: compactValues(data),
       });
     }
   } catch (err) {
@@ -219,7 +239,8 @@ export function listOwnedOrganizations(prisma: PrismaClient, actor: Actor) {
 export async function createOrganization(
   prisma: PrismaClient,
   actor: Actor,
-  displayName: string
+  displayName: string,
+  options: ActivityOption = {}
 ): Promise<OrganizationRow> {
   if (actor.kind !== 'user') {
     throw new UnauthorizedError('Sign in to create an organization');
@@ -227,9 +248,14 @@ export async function createOrganization(
   const name = displayName.trim() || FALLBACK_NAME;
   const taken = await loadTakenSlugs(prisma);
   const slug = generateUniqueSlug(name, (s) => taken.has(s));
-  return prisma.organization.create({
+  const created = await prisma.organization.create({
     data: { displayName: name, slug, ownerUserId: actor.userId },
   });
+  await recordActorActivity(options.activity, actor, created.id, {
+    action: ORGANIZER_EVENTS.organizationCreated,
+    values: { displayName: name, slug },
+  });
+  return created;
 }
 
 /** Makes an owned Organization the default the next time the dashboard opens. */
