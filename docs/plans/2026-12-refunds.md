@@ -1,8 +1,8 @@
 ---
 title: Refunds — organizer and Platform Owner
-status: proposed
+status: active
 created: 2026-12-01
-tracking-issue: TBD
+tracking-issue: #678
 ---
 
 # Refunds — organizer and Platform Owner
