@@ -22,7 +22,7 @@ not needed has to be deleted.
 
 ## Decision
 
-A GitHub Actions workflow runs once a day and compares what Supabase holds
+A GitHub Actions workflow runs every six hours and compares what Supabase holds
 with what should exist.
 
 1. **It deletes preview branches more than 12 hours old.** A branch is kept
@@ -46,10 +46,10 @@ a person, and a person forgetting is the fault this fixes.
 
 ## Consequences
 
-- **Good:** No preview branch lives past 36 hours, so a branch costs at most
-  about 50 cents. An unexpected project is reported within a day, not found on
+- **Good:** No preview branch lives past 18 hours, so a branch costs at most
+  about 25 cents. An unexpected project is reported within six hours, not found on
   an invoice months later.
-- **Bad:** A schema PR open for more than a day has no preview database until
+- **Bad:** A schema PR open for more than 18 hours has no preview database until
   someone makes a new branch for it.
 - **Trade-off:** This is the first workflow that holds a secret. The repo is
   public; the secret is not exposed to pull requests from forks, and only

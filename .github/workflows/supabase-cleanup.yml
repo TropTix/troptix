@@ -10,7 +10,7 @@ name: Supabase cleanup
 
 on:
   schedule:
-    - cron: '23 9 * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

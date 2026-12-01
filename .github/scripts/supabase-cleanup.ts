@@ -101,7 +101,7 @@ if (plan.alerts.length > 0) {
         ISSUE_TITLE,
         '--body',
         [
-          'The daily Supabase cleanup found resources it does not expect:',
+          'The Supabase cleanup found resources it does not expect:',
           '',
           ...plan.alerts.map((alert) => `- ${alert}`),
           '',

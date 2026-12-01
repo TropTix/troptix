@@ -1,6 +1,6 @@
-# Runbook: the daily Supabase cleanup
+# Runbook: the scheduled Supabase cleanup
 
-`.github/workflows/supabase-cleanup.yml` runs once a day
+`.github/workflows/supabase-cleanup.yml` runs every six hours
 ([ADR 0041](../adr/0041-a-scheduled-job-deletes-stray-supabase-branches.md)).
 It deletes preview branches more than 12 hours old and tells you about
 anything else that bills.
@@ -19,7 +19,7 @@ beside them. A branch is kept if any of these is true:
 | Created less than 12 hours ago      | Someone is still using it    |
 
 Every other branch is deleted, whether or not its PR is still open. The job
-runs once a day, so a branch lives between 12 and 36 hours.
+runs every six hours, so a branch lives between 12 and 18 hours.
 
 A deleted branch held only `supabase/seed.sql` data. To get one back for a PR
 that is still open, run `supabase branches create`; the new branch gets its
@@ -70,6 +70,9 @@ Until the secret exists, each scheduled run fails with
 | `returned 401`                                 | The token expired or was revoked. Create a new one and set the secret again                       |
 | "does not hold the expected dev branch"        | The dev branch was renamed or recreated. Update `devRef` in `.github/scripts/supabase-cleanup.ts` |
 | A failed test                                  | Someone changed the rules. Nothing was deleted; fix the rules or the test                         |
+
+An alert fails every run until it is dealt with, so expect a failure email
+every six hours while the issue is open.
 
 ## If the dev branch is recreated
 
