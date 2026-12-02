@@ -6,6 +6,9 @@ import RefundNoticeTemplate, {
 import DisputeNoticeTemplate, {
   type DisputeNotice,
 } from '../emails/DisputeNotice';
+import TicketRefundTemplate, {
+  type TicketRefund,
+} from '../emails/TicketRefund';
 import type { EmailContent } from './orderConfirmation';
 
 export async function buildRefundNotice(
@@ -24,6 +27,16 @@ export async function buildDisputeNotice(
   return {
     subject: `Chargeback opened: ${dispute.amount} (${dispute.id})`,
     html: await render(createElement(DisputeNoticeTemplate, { dispute })),
+    attachments: [],
+  };
+}
+
+export async function buildTicketRefund(
+  refund: TicketRefund
+): Promise<EmailContent> {
+  return {
+    subject: `Your refund for ${refund.eventName}`,
+    html: await render(createElement(TicketRefundTemplate, { refund })),
     attachments: [],
   };
 }

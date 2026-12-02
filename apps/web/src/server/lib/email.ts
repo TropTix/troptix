@@ -7,6 +7,7 @@ import {
   buildDisputeNotice,
   buildOrderConfirmation,
   buildRefundNotice,
+  buildTicketRefund,
 } from '@troptix/transactional';
 import { getAppBaseUrl } from '@/lib/appUrl';
 import { formatCents } from '@/lib/dateUtils';
@@ -69,6 +70,58 @@ async function buildRefundNoticeEmail(reservationId: string) {
   });
 }
 
+async function buildTicketRefundEmail(refundId: string) {
+  const refund = await prisma.refund.findUnique({
+    where: { id: refundId },
+    select: {
+      amountCents: true,
+      feeRefunded: true,
+      tickets: { select: { ticketType: { select: { name: true } } } },
+      order: {
+        select: {
+          id: true,
+          firstName: true,
+          cardType: true,
+          cardLast4: true,
+          _count: { select: { tickets: { where: { refundId: null } } } },
+          event: {
+            select: {
+              name: true,
+              organization: { select: { displayName: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!refund) throw new Error(`Refund ${refundId} not found`);
+
+  const quantities = new Map<string, number>();
+  for (const ticket of refund.tickets) {
+    const name = ticket.ticketType?.name ?? 'Ticket';
+    quantities.set(name, (quantities.get(name) ?? 0) + 1);
+  }
+  const { order } = refund;
+  const remainingTickets = order._count.tickets;
+  return buildTicketRefund({
+    firstName: order.firstName,
+    eventName: order.event.name,
+    organizerName: order.event.organization.displayName,
+    lines: Array.from(quantities).map(([name, quantity]) => ({
+      name,
+      quantity,
+    })),
+    amount: formatCents(refund.amountCents),
+    feeRefunded: refund.feeRefunded,
+    paymentMethod:
+      order.cardType && order.cardLast4
+        ? `${order.cardType} ····${order.cardLast4}`
+        : null,
+    remainingTickets,
+    ticketsUrl: `${getAppBaseUrl()}/orders/${order.id}/tickets`,
+  });
+}
+
 /**
  * A chargeback after a payout is the one case Stripe's marketplace guidance
  * says to act on the same day (reverse the transfer). Nothing automatic here:
@@ -95,6 +148,8 @@ async function buildEmail(email: Email) {
       return buildOrderConfirmationEmail(email.subjectId);
     case EMAIL_TYPES.refundNotice:
       return buildRefundNoticeEmail(email.subjectId);
+    case EMAIL_TYPES.ticketRefund:
+      return buildTicketRefundEmail(email.subjectId);
     case EMAIL_TYPES.disputeNotice:
       return buildDisputeNoticeEmail(email.subjectId);
     default:

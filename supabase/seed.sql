@@ -194,7 +194,7 @@ insert into public."TicketTypes" (
   "saleStartsAt", "saleEndsAt",
   price, "priceCents", "ticketingFees", "accessCode", "eventId"
 ) values
-  ('seed_tt_past_ga',  'PAID', now() - interval '60 days', now(), 'General Admission', 'Standard entry', 10, 200, 0, 3, now() - interval '60 days', now() - interval '30 days 5 hours', 40.00, 4000, 'PASS_TICKET_FEES',   null, 'seed_event_5'),
+  ('seed_tt_past_ga',  'PAID', now() - interval '60 days', now(), 'General Admission', 'Standard entry', 10, 200, 0, 2, now() - interval '60 days', now() - interval '30 days 5 hours', 40.00, 4000, 'PASS_TICKET_FEES',   null, 'seed_event_5'),
   ('seed_tt_past_vip', 'PAID', now() - interval '60 days', now(), 'VIP',               'Fees absorbed',   4,  50, 0, 2, now() - interval '60 days', now() - interval '30 days 5 hours', 50.00, 5000, 'ABSORB_TICKET_FEES', null, 'seed_event_5'),
   ('seed_tt_recent',   'PAID', now() - interval '45 days', now(), 'General Admission', 'Standard entry', 10, 150, 0, 2, now() - interval '45 days', now() - interval '5 days 4 hours',  30.00, 3000, 'PASS_TICKET_FEES',   null, 'seed_event_6');
 
@@ -232,11 +232,24 @@ insert into public."Tickets" (
   ('seed_ticket_6', now() - interval '8 days', now(), 'VALID', 'PAID', 30.00, 2.90, 32.90, 'Ali', 'Fan', 'ali.fan@troptix.test', 'seed_event_6', 'seed_order_3', 'seed_tt_recent'),
   ('seed_ticket_7', now() - interval '8 days', now(), 'VALID', 'PAID', 30.00, 2.90, 32.90, 'Ali', 'Fan', 'ali.fan@troptix.test', 'seed_event_6', 'seed_order_3', 'seed_tt_recent');
 
+-- One partial refund: seed_ticket_3 from seed_order_1, service fee kept, so
+-- the order reads "Partially refunded" and the ledger subtracts 4000.
+insert into public."Refund" (
+  id, "createdAt", "updatedAt", status, "amountCents", "feeRefunded",
+  "stripeRefundId", reason, "orderId", "issuedByUserId"
+) values
+  ('seed_refund_1', now() - interval '30 days', now(), 'SUCCEEDED', 4000, false,
+   're_seed_0001', 'Could not make it, asked by email', 'seed_order_1', 'seed_org_1');
+
+update public."Tickets"
+  set status = 'REFUNDED', "refundId" = 'seed_refund_1'
+  where id = 'seed_ticket_3';
+
 -- One request in each resolution rendering: an open ask, and a paid one with
 -- the rail + bank reference filled so the paid trail is visible.
--- Ledger check: event_5 earned 22000 − 900 absorbed = 21100 (fully released);
--- event_6 earned 6000 → 4800 released + 1200 held. Available =
--- 25900 − 5000 (PAID) − 2000 (REQUESTED) = 18900.
+-- Ledger check: event_5 earned 22000 − 900 absorbed − 4000 refunded = 17100
+-- (fully released); event_6 earned 6000 → 4800 released + 1200 held.
+-- Available = 21900 − 5000 (PAID) − 2000 (REQUESTED) = 14900.
 insert into public."PayoutRequest" (
   id, "createdAt", "updatedAt", status, "amountCents", note,
   "resolvedAt", "resolvedByUserId", rail, reference, "adminNote",

@@ -37,6 +37,7 @@ model Users {
   memberships         Membership[]
   payoutRequests      PayoutRequest[]       @relation("PayoutRequestedBy")
   payoutsResolved     PayoutRequest[]       @relation("PayoutResolvedBy")
+  refundsIssued       Refund[]
 
   telephoneNumber String?
   billingAddress1 String?
@@ -271,6 +272,8 @@ model Tickets {
   ticketTypeId String?
   user         Users?       @relation(fields: [userId], references: [id])
   userId       String?
+  refund       Refund?      @relation(fields: [refundId], references: [id])
+  refundId     String?
 
   // createdAt trails eventId so the sales trend range-scans its window; the
   // leading column also serves bare [eventId] lookups — don't re-add that index.
@@ -278,6 +281,7 @@ model Tickets {
   @@index([orderId])
   @@index([ticketTypeId])
   @@index([userId])
+  @@index([refundId])
 }
 
 enum OrderStatus {
@@ -327,12 +331,42 @@ model Orders {
   userId  String?
   event   Events  @relation(fields: [eventId], references: [id])
   eventId String
+  refunds Refund[]
 
   @@index([eventId])
   // One index for both dashboard reads: the revenue aggregate seeks a status +
   // date range; recent-orders gets an ordered path instead of a top-N sort.
   @@index([eventId, status, createdAt])
   @@index([userId])
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+// A refund of whole tickets from one paid order (plan: 2026-12-refunds).
+// amountCents is what the buyer gets back and exactly what comes off the
+// Organization's earnings. Its tickets point here through Tickets.refundId.
+model Refund {
+  id             String       @id @default(uuid())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  status         RefundStatus @default(PENDING)
+  amountCents    Int
+  feeRefunded    Boolean
+  stripeRefundId String?      @unique
+  // Shown to the Organization's team, never emailed to the buyer.
+  reason         String?
+  order          Orders       @relation(fields: [orderId], references: [id])
+  orderId        String
+  issuedBy       Users        @relation(fields: [issuedByUserId], references: [id])
+  issuedByUserId String
+  tickets        Tickets[]
+
+  @@index([orderId])
+  @@index([createdAt])
 }
 
 enum EventPageTheme {
