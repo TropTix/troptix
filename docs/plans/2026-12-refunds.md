@@ -112,9 +112,9 @@ refundFee, reason, viewAsOrganizerUserId })` in a new
 4. Outside the transaction: `stripe.refunds.create({ payment_intent, amount,
 metadata: { refundId } })` with the `Refund` id as the idempotency key.
 5. On success: set `stripeRefundId` and the status Stripe returned, move the
-   tickets to `REFUNDED`, put them back on sale (`sold` goes down), enqueue
-   the buyer's email through the outbox, and log `platform_owner_write` when
-   through View-as.
+   tickets to `REFUNDED`, enqueue the buyer's email through the outbox, and
+   log `platform_owner_write` when through View-as. A refunded ticket stays
+   counted as sold; putting it back on sale waits for the waitlist work.
 6. On a Stripe error (a disputed charge, for one): mark the `Refund`
    `FAILED`, release the tickets, and return the error to the form.
 

@@ -194,7 +194,7 @@ insert into public."TicketTypes" (
   "saleStartsAt", "saleEndsAt",
   price, "priceCents", "ticketingFees", "accessCode", "eventId"
 ) values
-  ('seed_tt_past_ga',  'PAID', now() - interval '60 days', now(), 'General Admission', 'Standard entry', 10, 200, 0, 2, now() - interval '60 days', now() - interval '30 days 5 hours', 40.00, 4000, 'PASS_TICKET_FEES',   null, 'seed_event_5'),
+  ('seed_tt_past_ga',  'PAID', now() - interval '60 days', now(), 'General Admission', 'Standard entry', 10, 200, 0, 3, now() - interval '60 days', now() - interval '30 days 5 hours', 40.00, 4000, 'PASS_TICKET_FEES',   null, 'seed_event_5'),
   ('seed_tt_past_vip', 'PAID', now() - interval '60 days', now(), 'VIP',               'Fees absorbed',   4,  50, 0, 2, now() - interval '60 days', now() - interval '30 days 5 hours', 50.00, 5000, 'ABSORB_TICKET_FEES', null, 'seed_event_5'),
   ('seed_tt_recent',   'PAID', now() - interval '45 days', now(), 'General Admission', 'Standard entry', 10, 150, 0, 2, now() - interval '45 days', now() - interval '5 days 4 hours',  30.00, 3000, 'PASS_TICKET_FEES',   null, 'seed_event_6');
 

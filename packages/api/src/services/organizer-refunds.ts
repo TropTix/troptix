@@ -119,7 +119,6 @@ export async function refundTickets(
           refundId: true,
           subtotal: true,
           fees: true,
-          ticketTypeId: true,
         },
       },
     },
@@ -224,19 +223,6 @@ export async function refundTickets(
       where: { refundId: refund.id },
       data: { status: TicketStatus.REFUNDED },
     });
-    // A refunded ticket goes back on sale.
-    const perType = new Map<string, number>();
-    for (const t of order.tickets) {
-      if (t.ticketTypeId) {
-        perType.set(t.ticketTypeId, (perType.get(t.ticketTypeId) ?? 0) + 1);
-      }
-    }
-    for (const [ticketTypeId, count] of Array.from(perType)) {
-      await tx.ticketTypes.update({
-        where: { id: ticketTypeId },
-        data: { sold: { decrement: count } },
-      });
-    }
     if (order.email) {
       await enqueueEmail(tx, {
         type: EMAIL_TYPES.ticketRefund,

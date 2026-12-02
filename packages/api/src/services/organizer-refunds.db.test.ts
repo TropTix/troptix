@@ -162,7 +162,7 @@ afterAll(async () => {
 });
 
 describe('refundTickets (real DB)', () => {
-  it('refunds one ticket, keeps the fee, and returns it to sale', async () => {
+  it('refunds one ticket, keeps the fee, and leaves it counted as sold', async () => {
     const { orderId, ticketIds } = await makeOrder();
     const soldBefore = (
       await prisma.ticketTypes.findUniqueOrThrow({
@@ -222,7 +222,7 @@ describe('refundTickets (real DB)', () => {
         where: { id: ticketTypeId },
       })
     ).sold;
-    expect(soldAfter).toBe(soldBefore - 1);
+    expect(soldAfter).toBe(soldBefore);
 
     expect(await unpaidEarningsCents(prisma, organizationId, new Date())).toBe(
       unpaidBefore - PRICE
