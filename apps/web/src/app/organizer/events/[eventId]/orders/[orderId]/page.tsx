@@ -15,7 +15,7 @@ import { formatCents, getDateFormatter } from '@/lib/dateUtils';
 import { formatOrderNumber } from '@/lib/utils';
 import StatusBadge from '../_components/StatusBadge';
 import { RefundDialog } from './_components/RefundDialog';
-import { RefundStatusBadge } from './_components/RefundStatusBadge';
+import { RefundStatusBadge } from '@/components/RefundStatusBadge';
 import { TicketLine } from './_components/TicketLine';
 
 export default async function OrderDetailPage({
@@ -41,10 +41,10 @@ export default async function OrderDetailPage({
     throw error;
   }
 
-  const viewingAsOther = Boolean(viewAs) && viewAs !== user.uid;
+  const viewingAsOther =
+    Boolean(viewAs) && viewAs !== user.uid && user.isPlatformOwner;
   const canRefund =
     order.refundLimitCents !== null &&
-    !viewingAsOther &&
     (await isFlagEnabled(FeatureFlag.REFUNDS, {
       id: user.uid,
       email: user.email,
@@ -86,6 +86,7 @@ export default async function OrderDetailPage({
               eventId={eventId}
               orderId={order.id}
               tickets={order.tickets}
+              viewAsOrganizerUserId={viewingAsOther ? viewAs : undefined}
               limitCents={order.refundLimitCents ?? 0}
             />
           )}

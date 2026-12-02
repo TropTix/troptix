@@ -16,3 +16,36 @@ export const refundTicketsResultSchema = z.object({
   amountCents: z.number().int(),
 });
 export type RefundTicketsResult = z.infer<typeof refundTicketsResultSchema>;
+
+export const platformRefundFilterSchema = z.enum(['all', 'PENDING', 'FAILED']);
+export type PlatformRefundFilter = z.infer<typeof platformRefundFilterSchema>;
+
+export const platformRefundRowSchema = z.object({
+  id: z.string(),
+  createdAt: z.string().datetime(),
+  status: refundStatusSchema,
+  amountCents: z.number().int(),
+  feeRefunded: z.boolean(),
+  reason: z.string().nullable(),
+  organizationName: z.string(),
+  /** The View-as target for opening the order. */
+  ownerUserId: z.string(),
+  eventId: z.string(),
+  eventName: z.string(),
+  orderId: z.string(),
+  tickets: z.array(z.object({ name: z.string(), quantity: z.number().int() })),
+  issuedBy: z.string(),
+  /** Issued by a Platform Owner on an Organization they do not own: through View-as. */
+  issuedByPlatformOwner: z.boolean(),
+});
+export type PlatformRefundRow = z.infer<typeof platformRefundRowSchema>;
+
+export const platformRefundsSchema = z.object({
+  rows: z.array(platformRefundRowSchema),
+  last30Days: z.object({
+    count: z.number().int(),
+    amountCents: z.number().int(),
+    organizationCount: z.number().int(),
+  }),
+});
+export type PlatformRefunds = z.infer<typeof platformRefundsSchema>;

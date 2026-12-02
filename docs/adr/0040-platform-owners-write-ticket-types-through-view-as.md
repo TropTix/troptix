@@ -1,6 +1,6 @@
 # 40. Platform Owners write ticket types through View-as
 
-- **Status:** Accepted
+- **Status:** Accepted (the refunds clause of "No other write takes View-as" is superseded by ADR 0041)
 - **Date:** 2026-11-30
 
 ## Context

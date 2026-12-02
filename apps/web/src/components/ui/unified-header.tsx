@@ -125,6 +125,12 @@ function UserMenu({
                 Platform Payouts
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/organizer/platform/refunds">
+                <Shield className="mr-2 h-4 w-4" />
+                Platform Refunds
+              </Link>
+            </DropdownMenuItem>
           </>
         )}
         <DropdownMenuSeparator />

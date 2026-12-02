@@ -9,7 +9,12 @@ import type {
   ViewAsInput,
 } from '../contracts/organizer';
 import { NotFoundError } from './_shared/errors';
-import { customerDisplay, toCents } from './_shared/organizerMapping';
+import {
+  countByName,
+  customerDisplay,
+  fullName,
+  toCents,
+} from './_shared/organizerMapping';
 import { unpaidEarningsCents } from './organizer-payouts';
 import {
   REFUNDABLE_TICKET_STATUSES,
@@ -271,22 +276,4 @@ function toOrderTicket(
       feeReturned: ticketRefundCents(stored, true),
     },
   };
-}
-
-function countByName(names: string[]): { name: string; quantity: number }[] {
-  const counts = new Map<string, number>();
-  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return Array.from(counts, ([name, quantity]) => ({ name, quantity }));
-}
-
-function fullName(order: {
-  name: string | null;
-  firstName: string | null;
-  lastName: string | null;
-}): string | null {
-  if (order.name?.trim()) return order.name.trim();
-  const joined = [order.firstName, order.lastName]
-    .filter((part) => part?.trim())
-    .join(' ');
-  return joined || null;
 }

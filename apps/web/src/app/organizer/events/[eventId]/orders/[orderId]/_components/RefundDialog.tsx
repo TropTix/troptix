@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import type { OrderTicket } from '@troptix/api';
 
@@ -29,12 +29,16 @@ export function RefundDialog({
   orderId,
   tickets,
   limitCents,
+  viewAsOrganizerUserId,
 }: {
   eventId: string;
   orderId: string;
   tickets: OrderTicket[];
   limitCents: number;
+  /** Set when a Platform Owner refunds through View-as: no limit applies. */
+  viewAsOrganizerUserId?: string;
 }) {
+  const asPlatformOwner = Boolean(viewAsOrganizerUserId);
   const refundable = tickets.filter((t) => t.refundable);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -79,6 +83,7 @@ export function RefundDialog({
         ticketIds: picked,
         refundFee,
         reason: reason.trim() || undefined,
+        viewAsOrganizerUserId,
       });
       if (result.success) {
         toast.success(`Refunded ${formatCents(buyerGetsCents)}`);
@@ -154,7 +159,8 @@ export function RefundDialog({
               <p className="text-xs text-muted-foreground">
                 The buyer gets the{' '}
                 {pickedFeeCents > 0 ? `${formatCents(pickedFeeCents)} ` : ''}
-                fee back. It comes out of your earnings.
+                fee back. It comes out of{' '}
+                {asPlatformOwner ? 'the organizer’s' : 'your'} earnings.
               </p>
             </div>
             <Switch
@@ -184,7 +190,11 @@ export function RefundDialog({
               </span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>Comes off your earnings</span>
+              <span>
+                {asPlatformOwner
+                  ? 'Comes off the organizer’s earnings'
+                  : 'Comes off your earnings'}
+              </span>
               <span className="tabular-nums">
                 {formatCents(buyerGetsCents)}
               </span>
@@ -199,7 +209,21 @@ export function RefundDialog({
             )}
           </div>
 
-          {overLimit && (
+          {overLimit && asPlatformOwner && (
+            <Alert variant="info">
+              <ShieldCheck />
+              <AlertTitle>
+                Past this organizer&apos;s unpaid earnings
+              </AlertTitle>
+              <AlertDescription>
+                They have {formatCents(Math.max(0, limitCents))} unpaid. As a
+                Platform Owner you can still refund; their balance goes to{' '}
+                {formatCents(limitCents - buyerGetsCents)} until later sales
+                cover it.
+              </AlertDescription>
+            </Alert>
+          )}
+          {overLimit && !asPlatformOwner && (
             <Alert variant="warning">
               <AlertTriangle />
               <AlertTitle>More than you have left to be paid</AlertTitle>
@@ -226,7 +250,11 @@ export function RefundDialog({
           </DialogClose>
           <Button
             variant="destructive"
-            disabled={selected.length === 0 || overLimit || isPending}
+            disabled={
+              selected.length === 0 ||
+              (overLimit && !asPlatformOwner) ||
+              isPending
+            }
             onClick={submit}
           >
             {isPending ? 'Refunding…' : `Refund ${formatCents(buyerGetsCents)}`}
