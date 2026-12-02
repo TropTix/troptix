@@ -160,18 +160,31 @@ The event overview shows a separate "Refunded" figure beside it.
 
 **Organizer order page** (`/organizer/events/[eventId]/orders/[orderId]`):
 
-- The ticket card lists each ticket with its own state. A "Refund tickets"
-  button opens a dialog: a checkbox per refundable ticket, the fee box, an
-  optional reason, and a live line: "The buyer gets $X back. $X comes off
-  your earnings."
-- If the unpaid earnings limit blocks the refund, the dialog says so and
-  tells the Organizer to contact TropTix.
+Mockups of three refund flows were compared on 2026-12-01; the user chose
+the checklist dialog.
+
+- The ticket card lists each ticket with its own state: refunded tickets
+  struck through with a "Refunded" badge, scanned ones with "Checked in".
+  Below the total, "Refunded" and "Net paid" lines appear once a refund
+  exists.
+- A "Refund tickets" button opens a dialog: a checkbox per refundable ticket
+  with "Select all", a warning when a picked ticket was scanned, the
+  "Also refund the service fee" switch, an optional reason ("Only your team
+  sees this"), and a summary box: buyer gets back, comes off your earnings,
+  service fee kept by TropTix. The confirm button names the amount
+  ("Refund $45.00").
+- If the unpaid earnings limit blocks the refund, the dialog shows the
+  unpaid amount against the refund, tells the Organizer to contact TropTix,
+  and disables the button. Through View-as the same dialog lets the refund
+  through and says what the Organization's balance will become.
 - A "Refunds" card lists each refund: when, who, which tickets, the amount,
-  whether the fee went back, and its status.
+  whether the fee went back, the reason, and its status.
 
-**Orders list** shows a "Partially refunded" or "Refunded" badge.
+**Orders list** shows a "Partially refunded" or "Refunded" badge and gains
+a Refunded filter.
 
-**Payouts page** shows refunds as their own line under earnings.
+**Payouts page** gains a card that shows how earnings add up: ticket sales,
+minus refunds, equals earned.
 
 **Platform Owner**: a new `/organizer/platform/refunds` page lists every
 refund across Organizations, newest first, with the Organization, event,
