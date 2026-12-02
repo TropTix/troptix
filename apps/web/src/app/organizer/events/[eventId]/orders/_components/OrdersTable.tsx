@@ -19,13 +19,34 @@ import { formatCents, getDateFormatter } from '@/lib/dateUtils';
 import { formatOrderNumber } from '@/lib/utils';
 import StatusBadge from './StatusBadge';
 
-type Filter = 'All' | 'COMPLETED' | 'CANCELLED';
-const FILTERS: Filter[] = ['All', 'COMPLETED', 'CANCELLED'];
+type Filter = 'All' | 'COMPLETED' | 'REFUNDED' | 'CANCELLED';
+const FILTERS: Filter[] = ['All', 'COMPLETED', 'REFUNDED', 'CANCELLED'];
 const FILTER_LABEL: Record<Filter, string> = {
   All: 'All',
   COMPLETED: 'Completed',
+  REFUNDED: 'Refunded',
   CANCELLED: 'Cancelled',
 };
+
+function matches(order: EventOrderRow, filter: Filter): boolean {
+  if (filter === 'All') return true;
+  if (filter === 'REFUNDED') return order.refundState !== 'none';
+  return order.status === filter;
+}
+
+function TicketCount({ order }: { order: EventOrderRow }) {
+  return (
+    <>
+      {order.ticketCount.toLocaleString()}
+      {order.refundedTicketCount > 0 && (
+        <span className="text-muted-foreground">
+          {' '}
+          ({order.refundedTicketCount.toLocaleString()} refunded)
+        </span>
+      )}
+    </>
+  );
+}
 
 export function OrdersTable({
   orders,
@@ -41,7 +62,7 @@ export function OrdersTable({
     const q = query.trim().toLowerCase();
     return orders.filter(
       (order) =>
-        (filter === 'All' || order.status === filter) &&
+        matches(order, filter) &&
         (q === '' ||
           order.customerDisplay.toLowerCase().includes(q) ||
           formatOrderNumber(order.id).toLowerCase().includes(q))
@@ -100,7 +121,10 @@ export function OrdersTable({
                         {formatOrderNumber(order.id)}
                       </span>
                     </div>
-                    <StatusBadge status={order.status} />
+                    <StatusBadge
+                      status={order.status}
+                      refundState={order.refundState}
+                    />
                   </div>
                   <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
                     <span>
@@ -108,7 +132,7 @@ export function OrdersTable({
                         ? getDateFormatter(new Date(order.createdAt), 'MMM d')
                         : '—'}
                       {' · '}
-                      {order.ticketCount.toLocaleString()}{' '}
+                      <TicketCount order={order} />{' '}
                       {order.ticketCount === 1 ? 'ticket' : 'tickets'}
                     </span>
                     <span className="font-medium text-foreground">
@@ -150,7 +174,7 @@ export function OrdersTable({
                       {formatCents(order.amountChargedCents)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {order.ticketCount.toLocaleString()}
+                      <TicketCount order={order} />
                     </TableCell>
                     <TableCell>
                       {order.createdAt
@@ -161,7 +185,10 @@ export function OrdersTable({
                         : '—'}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={order.status} />
+                      <StatusBadge
+                        status={order.status}
+                        refundState={order.refundState}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

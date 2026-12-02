@@ -86,6 +86,10 @@ export type OrganizerPayoutRequest = z.infer<
 >;
 
 export const organizerPayoutsSchema = z.object({
+  /** Ticket sales after absorbed fees, before refunds and payouts. */
+  salesCents: z.number().int(),
+  /** Σ PENDING and SUCCEEDED refunds. */
+  refundedCents: z.number().int(),
   availableCents: z.number().int(),
   pendingCents: z.number().int(),
   paidOutCents: z.number().int(),

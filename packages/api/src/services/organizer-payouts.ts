@@ -62,6 +62,8 @@ interface RefundedRow {
 }
 
 interface Balances {
+  salesCents: number;
+  refundedCents: number;
   releasedCents: number;
   availableCents: number;
   pendingCents: number;
@@ -147,6 +149,8 @@ async function computeBalances(
     refundedRows.map((row) => [row.eventId, Number(row.amountCents)])
   );
 
+  let salesCents = 0;
+  let refundedCents = 0;
   let releasedCents = 0;
   let pendingCents = 0;
   for (const row of earnedRows) {
@@ -154,11 +158,14 @@ async function computeBalances(
     // subtotal, and one event's deficit must not drain the others' earnings.
     // Refunds subtract after the clamp and are not clamped: a returned fee or
     // a refund after payout is a real debt that later earnings pay off.
-    const earned =
-      Math.max(
-        0,
-        Number(row.subtotalCents) - (absorbedByEvent.get(row.eventId) ?? 0)
-      ) - (refundedByEvent.get(row.eventId) ?? 0);
+    const sales = Math.max(
+      0,
+      Number(row.subtotalCents) - (absorbedByEvent.get(row.eventId) ?? 0)
+    );
+    const refunded = refundedByEvent.get(row.eventId) ?? 0;
+    salesCents += sales;
+    refundedCents += refunded;
+    const earned = sales - refunded;
     if (earned < 0) {
       releasedCents += earned;
       continue;
@@ -174,6 +181,8 @@ async function computeBalances(
   const requestedCents = sumFor('REQUESTED');
 
   return {
+    salesCents,
+    refundedCents,
     releasedCents,
     // Floored: released can shrink after money moved (an event soft-deleted,
     // a policy tightened) — show $0 and block requests, never a negative.
@@ -275,6 +284,8 @@ export async function getPayouts(
 
   if (!org) {
     return {
+      salesCents: 0,
+      refundedCents: 0,
       availableCents: 0,
       pendingCents: 0,
       paidOutCents: 0,
@@ -304,6 +315,8 @@ export async function getPayouts(
   ]);
 
   return {
+    salesCents: balances.salesCents,
+    refundedCents: balances.refundedCents,
     availableCents: balances.availableCents,
     pendingCents: balances.pendingCents,
     paidOutCents: balances.paidOutCents,

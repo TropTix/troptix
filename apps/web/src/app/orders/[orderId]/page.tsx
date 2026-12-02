@@ -15,7 +15,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { getDateFormatter } from '@/lib/dateUtils';
+import { formatCents, getDateFormatter } from '@/lib/dateUtils';
 import { getFormattedCurrency, formatOrderNumber } from '@/lib/utils';
 import {
   getOrder,
@@ -105,6 +105,10 @@ export default async function OrderPage(props: {
   const isFree = order.type === OrderType.FREE || totalCents === 0;
   const totalDisplay = getFormattedCurrency(totalCents / 100);
   const isCompleted = order.status === OrderStatus.COMPLETED;
+  const refundedCents = order.refunds.reduce(
+    (sum, refund) => sum + refund.amountCents,
+    0
+  );
   const ticketCount = order._count.tickets;
   const poster = eventFlyerUrl(order.event.imageUrl) || DEFAULT_EVENT_IMAGE;
   const orderNumber = formatOrderNumber(order.id);
@@ -204,6 +208,14 @@ export default async function OrderPage(props: {
                   )}
                 </dd>
               </div>
+              {refundedCents > 0 && (
+                <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+                  <dt className="text-sm text-muted-foreground">Refunded</dt>
+                  <dd className="font-mono text-sm font-semibold">
+                    −{formatCents(refundedCents)}
+                  </dd>
+                </div>
+              )}
               {!isFree && order.cardLast4 && (
                 <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
                   <dt className="text-sm text-muted-foreground">Paid with</dt>
