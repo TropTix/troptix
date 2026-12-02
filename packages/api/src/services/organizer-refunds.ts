@@ -109,7 +109,6 @@ export async function refundTickets(
       status: true,
       type: true,
       stripePaymentId: true,
-      email: true,
       event: { select: { organizationId: true } },
       tickets: {
         where: { id: { in: ticketIds } },
@@ -202,36 +201,16 @@ export async function refundTickets(
     );
   } catch (err) {
     if (!isStripeRejection(err)) throw err;
-    await releaseRefund(prisma, refund.id);
+    await settleRefund(prisma, refund.id, { id: null, status: 'failed' });
     throw new RefundRejectedError((err as Error).message);
   }
 
-  const status = refundStatusOf(stripeRefund.status);
+  const status = await settleRefund(prisma, refund.id, stripeRefund);
   if (status === RefundStatus.FAILED) {
-    await releaseRefund(prisma, refund.id, stripeRefund.id);
     throw new RefundRejectedError(
       stripeRefund.failure_reason ?? 'Stripe could not refund this payment'
     );
   }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.refund.update({
-      where: { id: refund.id },
-      data: { status, stripeRefundId: stripeRefund.id },
-    });
-    await tx.tickets.updateMany({
-      where: { refundId: refund.id },
-      data: { status: TicketStatus.REFUNDED },
-    });
-    if (order.email) {
-      await enqueueEmail(tx, {
-        type: EMAIL_TYPES.ticketRefund,
-        subjectId: refund.id,
-        to: order.email,
-        idempotencyKey: ticketRefundKey(refund.id),
-      });
-    }
-  });
 
   logPlatformOwnerWrite(actor, scope, 'refund_tickets', {
     eventId: input.eventId,
@@ -242,19 +221,101 @@ export async function refundTickets(
   return { refundId: refund.id, status, amountCents };
 }
 
-async function releaseRefund(
+/**
+ * Moves a Refund to what Stripe reports, from the refund call or the
+ * `refund.updated` webhook, in either order. Each step is a conditional
+ * update, so FAILED is final and a stale or repeated answer changes nothing.
+ * A failed refund gives its tickets back, scannable again if they were
+ * refunded already.
+ */
+export async function settleRefund(
   prisma: PrismaClient,
   refundId: string,
-  stripeRefundId?: string
-): Promise<void> {
-  await prisma.$transaction([
-    prisma.tickets.updateMany({
-      where: { refundId },
-      data: { refundId: null },
-    }),
-    prisma.refund.update({
+  stripeRefund: { id: string | null; status: string | null }
+): Promise<RefundStatus> {
+  const target = refundStatusOf(stripeRefund.status);
+  const stripeRefundId = stripeRefund.id ?? undefined;
+  return prisma.$transaction(async (tx) => {
+    if (target === RefundStatus.SUCCEEDED) {
+      const moved = await tx.refund.updateMany({
+        where: { id: refundId, status: RefundStatus.PENDING },
+        data: { status: RefundStatus.SUCCEEDED, stripeRefundId },
+      });
+      if (moved.count === 1) {
+        await tx.tickets.updateMany({
+          where: { refundId },
+          data: { status: TicketStatus.REFUNDED },
+        });
+        const { order } = await tx.refund.findUniqueOrThrow({
+          where: { id: refundId },
+          select: { order: { select: { email: true } } },
+        });
+        if (order.email) {
+          await enqueueEmail(tx, {
+            type: EMAIL_TYPES.ticketRefund,
+            subjectId: refundId,
+            to: order.email,
+            idempotencyKey: ticketRefundKey(refundId),
+          });
+        }
+      }
+    } else if (target === RefundStatus.FAILED) {
+      const moved = await tx.refund.updateMany({
+        where: { id: refundId, status: { not: RefundStatus.FAILED } },
+        data: { status: RefundStatus.FAILED, stripeRefundId },
+      });
+      if (moved.count === 1) {
+        await tx.tickets.updateMany({
+          where: {
+            refundId,
+            status: TicketStatus.REFUNDED,
+            checkinTimestamp: { not: null },
+          },
+          data: { status: TicketStatus.NOT_AVAILABLE },
+        });
+        await tx.tickets.updateMany({
+          where: { refundId, status: TicketStatus.REFUNDED },
+          data: { status: TicketStatus.VALID },
+        });
+        await tx.tickets.updateMany({
+          where: { refundId },
+          data: { refundId: null },
+        });
+      }
+    } else if (stripeRefundId) {
+      await tx.refund.updateMany({
+        where: { id: refundId, stripeRefundId: null },
+        data: { stripeRefundId },
+      });
+    }
+    const settled = await tx.refund.findUniqueOrThrow({
       where: { id: refundId },
-      data: { status: RefundStatus.FAILED, stripeRefundId },
-    }),
-  ]);
+      select: { status: true },
+    });
+    return settled.status;
+  });
+}
+
+/**
+ * The `refund.updated` webhook's entry. Refunds TropTix did not create through
+ * `refundTickets` (the expiry-race refund, the Stripe dashboard) carry no
+ * `refundId` and are left alone.
+ */
+export async function settleStripeRefund(
+  prisma: PrismaClient,
+  stripeRefund: Pick<Stripe.Refund, 'id' | 'status' | 'metadata'>
+): Promise<RefundStatus | null> {
+  const refundId = stripeRefund.metadata?.refundId;
+  if (!refundId) return null;
+  const known = await prisma.refund.findUnique({
+    where: { id: refundId },
+    select: { id: true },
+  });
+  if (!known) {
+    console.warn(
+      `[Refunds] Stripe refund ${stripeRefund.id} names unknown refund ${refundId}`
+    );
+    return null;
+  }
+  return settleRefund(prisma, refundId, stripeRefund);
 }

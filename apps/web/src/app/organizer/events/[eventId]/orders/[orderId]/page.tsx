@@ -2,14 +2,13 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ChevronLeft, Undo2 } from 'lucide-react';
 import { getOrderDetail, NotFoundError } from '@troptix/api/server';
-import { FeatureFlag, type OrderDetail, type OrderRefund } from '@troptix/api';
+import type { OrderDetail, OrderRefund } from '@troptix/api';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { LocalTime } from '@/components/LocalTime';
 import { userToActor } from '@/server/actor';
 import { getServerUser } from '@/server/authUser';
-import { isFlagEnabled } from '@/server/lib/featureFlags';
 import prisma from '@/server/prisma';
 import { formatCents, getDateFormatter } from '@/lib/dateUtils';
 import { formatOrderNumber } from '@/lib/utils';
@@ -43,12 +42,6 @@ export default async function OrderDetailPage({
 
   const viewingAsOther =
     Boolean(viewAs) && viewAs !== user.uid && user.isPlatformOwner;
-  const canRefund =
-    order.refundLimitCents !== null &&
-    (await isFlagEnabled(FeatureFlag.REFUNDS, {
-      id: user.uid,
-      email: user.email,
-    }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -81,13 +74,13 @@ export default async function OrderDetailPage({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <CardTitle className="text-base">Tickets</CardTitle>
-          {canRefund && (
+          {order.refundLimitCents !== null && (
             <RefundDialog
               eventId={eventId}
               orderId={order.id}
               tickets={order.tickets}
               viewAsOrganizerUserId={viewingAsOther ? viewAs : undefined}
-              limitCents={order.refundLimitCents ?? 0}
+              limitCents={order.refundLimitCents}
             />
           )}
         </CardHeader>

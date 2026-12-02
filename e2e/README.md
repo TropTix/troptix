@@ -2,7 +2,7 @@
 
 Playwright tests for the buyer flow: events load, tickets load with the right
 prices and states, free RSVP and paid checkout complete, a declined card is
-handled. Stripe is a fake served from this package, so the suite needs no
+handled. One organizer test refunds a ticket. Stripe is a fake served from this package, so the suite needs no
 secrets and no network. A failed test keeps its video and trace.
 
 Design and rationale: [docs/plans/2026-09-e2e-browser-tests.md](../docs/plans/2026-09-e2e-browser-tests.md)
@@ -31,8 +31,11 @@ pnpm --filter @troptix/e2e test:ui     # Playwright UI mode
 ## How it works
 
 - The app runs as a production build (`next start`) on port 3210 against the
-  local Postgres. Supabase auth is a placeholder: nothing in the buyer flow
-  signs in.
+  local Postgres. Supabase Auth is `scripts/fake-auth.ts` on port 3214: it
+  answers the app's one "who is this?" call with whatever the cookie claims.
+  `lib/auth.ts` signs a test in as a fixture's Users row by inserting a
+  confirmed `auth.users` row with the same email, which the provisioning
+  trigger links.
 - Stripe is faked at the network edge, following Stripe's guidance to mock
   its UI and API in automated tests. `scripts/fake-stripe.ts` stands in for
   `api.stripe.com` on port 3211 (Checkout Sessions, refunds, PaymentIntents)

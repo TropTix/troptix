@@ -65,7 +65,11 @@ export {
   getOrderDetail,
   ORDERS_LIST_LIMIT,
 } from './services/organizer-orders';
-export { refundTickets, ticketRefundCents } from './services/organizer-refunds';
+export {
+  refundTickets,
+  settleStripeRefund,
+  ticketRefundCents,
+} from './services/organizer-refunds';
 export { listPlatformRefunds } from './services/platform-refunds';
 export { listTicketTypes } from './services/organizer-ticket-types';
 export { createEvent, updateEvent } from './services/organizer-event-write';

@@ -1,6 +1,6 @@
 ---
 title: Refunds — organizer and Platform Owner
-status: active
+status: done
 created: 2026-12-01
 tracking-issue: #678
 ---
@@ -209,7 +209,7 @@ refunded tickets as refunded and hide their QR codes.
 
 ## Phases
 
-The UI ships dark behind a `refunds` PostHog flag until phase 4 lands.
+The UI shipped dark behind a `refunds` PostHog flag until phase 4 removed it.
 
 1. **Model, write and ledger.** Migration, seed, `refundTickets`, the ledger
    term, the Organization lock on payout requests, the buyer email, unit and
