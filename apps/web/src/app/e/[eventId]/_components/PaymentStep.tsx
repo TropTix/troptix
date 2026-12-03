@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { CloudOff } from 'lucide-react';
-import { loadStripe } from '@stripe/stripe-js';
+import { loadStripe, type Appearance } from '@stripe/stripe-js';
 import {
   CheckoutElementsProvider,
   PaymentElement,
@@ -18,6 +18,19 @@ const startStripe = () => loadStripe(stripeKey ?? '');
 // Warms Stripe.js while the buyer picks tickets. A failure here is retried,
 // and reported, when the payment step opens.
 startStripe().catch(() => {});
+
+// Stripe can't read CSS variables, so these copy the site theme in globals.css.
+const appearance: Appearance = {
+  theme: 'night',
+  variables: {
+    colorPrimary: '#6366f1',
+    colorBackground: '#0a0a0a',
+    colorText: '#fafafa',
+    colorTextSecondary: '#a3a3a3',
+    colorDanger: '#e14747',
+    borderRadius: '8px',
+  },
+};
 
 const money = (cents: number) => getFormattedCurrency(cents / 100);
 
@@ -529,7 +542,7 @@ export default function PaymentStep({
     <CheckoutElementsProvider
       key={stripeLoad.attempt}
       stripe={stripeOrNull}
-      options={{ clientSecret }}
+      options={{ clientSecret, elementsOptions: { appearance } }}
     >
       <PaymentInner
         event={event}
