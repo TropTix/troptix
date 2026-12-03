@@ -90,7 +90,7 @@ export function RefundDialog({
       });
       if (result.success) {
         if (result.pending) {
-          toast(`Refund of ${formatCents(buyerGetsCents)} is processing`);
+          toast.info(`Refund of ${formatCents(buyerGetsCents)} is processing`);
         } else {
           toast.success(`Refunded ${formatCents(buyerGetsCents)}`);
         }

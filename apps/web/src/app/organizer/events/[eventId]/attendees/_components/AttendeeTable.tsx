@@ -34,13 +34,7 @@ const CheckInButton = ({
       try {
         const result = await toggleTicketStatus(ticketId);
 
-        if (result.success) {
-          toast.success(
-            checkedIn
-              ? 'Attendee checked out successfully!'
-              : 'Attendee checked in successfully!'
-          );
-        } else {
+        if (!result.success) {
           toast.error(result.error || 'Failed to update check-in status');
         }
       } catch (error) {
