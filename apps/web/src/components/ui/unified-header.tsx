@@ -29,6 +29,7 @@ import { useContext, useEffect, useState } from 'react';
 import { FeatureFlag } from '@troptix/api';
 import { useFeatureFlagAfterMount } from '@/hooks/useFeatureFlagAfterMount';
 import { signOut as supabaseSignOut } from '@/lib/supabaseAuth';
+import { signInHref } from '@/lib/signInRedirect';
 import { TropTixContext } from '../AuthProvider';
 
 export function isHeaderHidden(pathname: string | null) {
@@ -280,7 +281,7 @@ export default function UnifiedHeader() {
                 )}
                 asChild
               >
-                <Link href="/auth/signin">
+                <Link href={signInHref(pathname)}>
                   <span className=" ml-0 w-full">Sign In</span>
                 </Link>
               </Button>

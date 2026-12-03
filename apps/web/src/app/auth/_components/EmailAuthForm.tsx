@@ -50,7 +50,7 @@ const decoyStyle: CSSProperties = {
   pointerEvents: 'none',
 };
 
-export function EmailAuthForm() {
+export function EmailAuthForm({ next = '/' }: { next?: string }) {
   const router = useRouter();
   const posthog = usePostHog();
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function EmailAuthForm() {
       return;
     }
     toast.success('Signed in!');
-    router.push('/');
+    router.push(next);
     router.refresh();
   };
   const submitCode = codeForm.handleSubmit(onVerifyCode);
@@ -253,7 +253,7 @@ export function EmailAuthForm() {
   return (
     <>
       <div className="max-w-md mx-auto">
-        <GoogleSignInButton />
+        <GoogleSignInButton next={next} />
 
         <FormDivider />
 

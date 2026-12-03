@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { AUTH_NEXT_COOKIE } from '@/lib/signInRedirect';
 
 export async function sendSignInCode(email: string, captchaToken?: string) {
   const supabase = createClient();
@@ -14,7 +15,10 @@ export async function verifyEmailOtp(email: string, token: string) {
   return supabase.auth.verifyOtp({ email, token, type: 'email' });
 }
 
-export async function signInWithGoogle() {
+// A cookie, not ?next= on redirectTo: Supabase falls back to the Site URL when
+// redirectTo misses its allow list, and query strings make a miss likely.
+export async function signInWithGoogle(next: string) {
+  document.cookie = `${AUTH_NEXT_COOKIE}=${encodeURIComponent(next)}; Path=/; Max-Age=600; SameSite=Lax`;
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: 'google',
