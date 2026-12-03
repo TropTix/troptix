@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Ticket, Share2, Check } from 'lucide-react';
 import { eventFlyerUrl, DEFAULT_EVENT_IMAGE } from '@/lib/supabase/storage';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { getDateFormatter } from '@/lib/dateUtils';
 import type { EventDetail } from '@troptix/api';
 
 export default function SuccessTicket({
@@ -20,12 +21,10 @@ export default function SuccessTicket({
 
   const qty = tickets.length;
   const poster = eventFlyerUrl(event.imageUrl) ?? DEFAULT_EVENT_IMAGE;
-  const start = new Date(event.startsAt);
-  const dateLine = `${start.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })} at ${start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  const dateLine = getDateFormatter(
+    new Date(event.startsAt),
+    "EEE, MMM d 'at' h:mm a"
+  );
 
   const ticketsHref = `/orders/${orderId}/tickets`;
 

@@ -33,7 +33,7 @@ import {
 } from '../_lib/getPlatformEventsData';
 import { getUserFromIdTokenCookie } from '@/server/authUser';
 import { redirect } from 'next/navigation';
-import { format } from 'date-fns';
+import { getDateFormatter } from '@/lib/dateUtils';
 
 const getStatusBadgeVariant = (status: PlatformEventData['status']) => {
   switch (status) {
@@ -226,10 +226,10 @@ export default async function PlatformEventsPage() {
                       <TableCell>
                         <div className="space-y-1">
                           <div className="text-sm">
-                            {format(event.startsAt, 'MMM d, yyyy')}
+                            {getDateFormatter(event.startsAt, 'MMM d, yyyy')}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {format(event.startsAt, 'h:mm a')}
+                            {getDateFormatter(event.startsAt, 'h:mm a')}
                           </div>
                         </div>
                       </TableCell>

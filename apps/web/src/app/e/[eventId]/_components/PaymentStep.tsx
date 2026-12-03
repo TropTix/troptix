@@ -10,6 +10,7 @@ import {
 } from '@stripe/react-stripe-js/checkout';
 import { Spinner } from '@/components/ui/spinner';
 import { cn, getFormattedCurrency } from '@/lib/utils';
+import { getDateFormatter } from '@/lib/dateUtils';
 import type { EventDetail } from '@troptix/api';
 import { ANALYTICS_EVENTS } from '@troptix/api/analytics';
 
@@ -81,15 +82,10 @@ function OrderSummary({
   event: EventDetail;
   summary: PaymentSummary;
 }) {
-  const start = new Date(event.startsAt);
-  const dateLine = `${start.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })} · ${start.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  })}`;
+  const dateLine = getDateFormatter(
+    new Date(event.startsAt),
+    'EEE, MMM d · h:mm a'
+  );
   return (
     <div className="mb-4 rounded-xl border bg-muted/30 p-4">
       <p className="font-bold leading-tight">{event.name}</p>
