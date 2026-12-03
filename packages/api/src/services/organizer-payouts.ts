@@ -345,45 +345,48 @@ export async function requestPayout(
   if (!setup.termsAccepted) throw new PayoutTermsNotAcceptedError();
 
   try {
-    const created = await prisma.$transaction(async (tx) => {
-      await lockOrganizationLedger(tx, org.id);
-      const open = await tx.payoutRequest.count({
-        where: { organizationId: org.id, status: 'REQUESTED' },
-      });
-      if (open > 0) {
-        throw new PayoutRequestPendingError();
-      }
+    const { created, availableCents } = await prisma.$transaction(
+      async (tx) => {
+        await lockOrganizationLedger(tx, org.id);
+        const open = await tx.payoutRequest.count({
+          where: { organizationId: org.id, status: 'REQUESTED' },
+        });
+        if (open > 0) {
+          throw new PayoutRequestPendingError();
+        }
 
-      const balances = await computeBalances(
-        tx,
-        org.id,
-        resolvePayoutPolicy(org),
-        now
-      );
-      if (
-        input.amountCents <= 0 ||
-        input.amountCents > balances.availableCents
-      ) {
-        throw new InvalidPayoutAmountError(
-          'Requested amount exceeds the available balance'
+        const balances = await computeBalances(
+          tx,
+          org.id,
+          resolvePayoutPolicy(org),
+          now
         );
-      }
+        if (
+          input.amountCents <= 0 ||
+          input.amountCents > balances.availableCents
+        ) {
+          throw new InvalidPayoutAmountError(
+            'Requested amount exceeds the available balance'
+          );
+        }
 
-      return tx.payoutRequest.create({
-        data: {
-          organizationId: org.id,
-          requestedByUserId: actor.userId,
-          amountCents: input.amountCents,
-          note: input.note?.trim() || null,
-        },
-      });
-    });
+        const created = await tx.payoutRequest.create({
+          data: {
+            organizationId: org.id,
+            requestedByUserId: actor.userId,
+            amountCents: input.amountCents,
+            note: input.note?.trim() || null,
+          },
+        });
+        return { created, availableCents: balances.availableCents };
+      }
+    );
     await recordOrganizerActivity(options.activity, actor, scope, {
       action: ORGANIZER_EVENTS.payoutRequested,
       details: {
         payout_request_id: created.id,
         amount_cents: created.amountCents,
-        available_cents: balances.availableCents,
+        available_cents: availableCents,
       },
     });
     return toRequestDto(created);
