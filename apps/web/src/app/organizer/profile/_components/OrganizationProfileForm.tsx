@@ -70,6 +70,7 @@ export default function OrganizationProfileForm({
   initial: OrganizationProfileValues;
 }) {
   const [isPending, startTransition] = useTransition();
+  const [serverError, setServerError] = useState<string | null>(null);
   // The public page lives at the *saved* slug — link there, not at an unsaved edit.
   const [savedSlug, setSavedSlug] = useState(initial.slug);
 
@@ -83,20 +84,21 @@ export default function OrganizationProfileForm({
   const logoUrl = form.watch('logoUrl');
 
   const onSubmit = (data: OrganizationProfileValues) => {
+    setServerError(null);
     startTransition(async () => {
       try {
         const result = await saveOrganizationProfile(data);
         if (result.success) {
-          toast.success('Profile saved.');
+          toast.success('Profile saved');
           if (result.slug) {
             setSavedSlug(result.slug);
             form.reset(data);
           }
         } else {
-          toast.error(result.error ?? 'Could not save your profile.');
+          setServerError(result.error ?? 'Could not save your profile.');
         }
       } catch {
-        toast.error('An unexpected error occurred.');
+        setServerError("Couldn't save — check your connection and try again.");
       }
     });
   };
@@ -219,7 +221,12 @@ export default function OrganizationProfileForm({
             )}
           />
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            {serverError && (
+              <p role="alert" className="text-sm text-destructive">
+                {serverError}
+              </p>
+            )}
             <Button type="submit" disabled={isPending}>
               {isPending ? 'Saving…' : 'Save changes'}
             </Button>

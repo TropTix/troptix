@@ -3,12 +3,7 @@
 import React, { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-  useForm,
-  useFieldArray,
-  useController,
-  FieldErrors,
-} from 'react-hook-form';
+import { useForm, useFieldArray, useController } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown, Edit, Loader2, PlusCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -139,6 +134,8 @@ export default function EventForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [paletteError, setPaletteError] = useState<string | null>(null);
 
   const isEditing = !!eventId;
   const [defaults] = useState(() => initialData ?? defaultEventValues());
@@ -171,6 +168,7 @@ export default function EventForm({
   const extractSeq = useRef(0);
   const refreshPalette = async (path: string | null, file?: File | null) => {
     const token = ++extractSeq.current;
+    setPaletteError(null);
     if (!path) {
       form.setValue('flyerPalette', null, { shouldDirty: true });
       form.setValue('pageTheme', 'off', { shouldDirty: true });
@@ -192,7 +190,7 @@ export default function EventForm({
       }
       if (token !== extractSeq.current) return;
       if (!palette) {
-        toast.error(
+        setPaletteError(
           "Couldn't read the flyer's colors. Older uploads may need re-uploading to enable page themes."
         );
         return;
@@ -277,6 +275,7 @@ export default function EventForm({
   });
 
   const onSubmit = (data: EventFormValues) => {
+    setServerError(null);
     startTransition(async () => {
       try {
         const result = eventId
@@ -284,27 +283,17 @@ export default function EventForm({
           : await createEvent(data);
 
         if (result.success && result.eventId) {
-          toast.success(
-            isEditing
-              ? 'Event updated successfully!'
-              : 'Event created successfully!'
-          );
+          toast.success(isEditing ? 'Changes saved' : 'Event created');
           router.push(`/organizer/events/${result.eventId}`);
           router.refresh();
         } else {
-          toast.error(result.error || 'An unknown error occurred.');
+          setServerError(result.error || 'Could not save the event.');
         }
       } catch (error) {
         console.error('Submission error:', error);
-        toast.error('An unexpected error occurred during submission.');
+        setServerError("Couldn't save — check your connection and try again.");
       }
     });
-  };
-
-  const onError = (errors: FieldErrors<EventFormValues>) => {
-    toast.error(
-      `Form validation failed. Please check the fields: ${Object.keys(errors).join(', ')}`
-    );
   };
 
   return (
@@ -399,6 +388,9 @@ export default function EventForm({
                       />
                     )}
                   />
+                  {paletteError && (
+                    <p className="text-sm text-destructive">{paletteError}</p>
+                  )}
                   <PageThemePreview
                     theme={form.watch('pageTheme') ?? 'off'}
                     palette={form.watch('flyerPalette') ?? null}
@@ -435,10 +427,7 @@ export default function EventForm({
 
         <div className="md:w-2/3">
           <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit, onError)}
-              className="space-y-8"
-            >
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
               <Card>
                 <CardHeader>
                   <CardTitle>Event Details</CardTitle>
@@ -741,7 +730,12 @@ export default function EventForm({
                 </Card>
               )}
 
-              <div className="flex justify-end gap-2">
+              <div className="flex items-center justify-end gap-3">
+                {serverError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {serverError}
+                  </p>
+                )}
                 <Button
                   type="submit"
                   disabled={

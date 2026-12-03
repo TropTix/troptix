@@ -103,12 +103,11 @@ export function TicketTypesTable({
       setCopiedId(ticketType.id);
       clearTimeout(copiedTimer.current ?? undefined);
       copiedTimer.current = setTimeout(() => setCopiedId(null), 2000);
-      toast.success('Invite link copied', {
-        description: `Opens the event with ${ticketType.accessCode} applied. Anyone with the link can buy every ticket type that uses this code.`,
-      });
     } else {
       toast.error("Couldn't copy the link", {
         description: `Copy it by hand: ${link}`,
+        duration: Infinity,
+        closeButton: true,
       });
     }
   }
@@ -250,7 +249,7 @@ export function TicketTypesTable({
                             tip={
                               copiedId === ticketType.id
                                 ? 'Copied'
-                                : `Copy a link that opens the event with ${ticketType.accessCode} already applied`
+                                : `Copy a link that opens the event with ${ticketType.accessCode} applied. Anyone with the link can buy every ticket type that uses this code.`
                             }
                             onClick={() => copyInviteLink(ticketType)}
                           >

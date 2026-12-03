@@ -38,7 +38,7 @@ export function TicketTypesManager({
       ? await updateTicketType(eventId, id, values, viewAs)
       : await createTicketType(eventId, values, viewAs);
     if (result.success) {
-      toast.success(id ? 'Ticket updated.' : 'Ticket added.');
+      toast.success(id ? 'Ticket type updated' : 'Ticket type added');
     }
     return result;
   };

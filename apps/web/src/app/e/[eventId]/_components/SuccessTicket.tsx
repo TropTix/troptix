@@ -16,7 +16,7 @@ export default function SuccessTicket({
   orderId: string;
   tickets: { id: string; ticketTypeName: string | null }[];
 }) {
-  const { copyToClipboard } = useCopyToClipboard();
+  const { copyToClipboard, isCopied } = useCopyToClipboard();
 
   const qty = tickets.length;
   const poster = eventFlyerUrl(event.imageUrl) ?? DEFAULT_EVENT_IMAGE;
@@ -87,10 +87,14 @@ export default function SuccessTicket({
         <button
           type="button"
           onClick={onShare}
-          aria-label="Share"
+          aria-label={isCopied ? 'Link copied' : 'Share'}
           className="grid h-[52px] w-[52px] place-items-center rounded-2xl border border-black/10 bg-black/5 text-foreground transition-colors hover:bg-black/10"
         >
-          <Share2 className="h-5 w-5" />
+          {isCopied ? (
+            <Check className="h-5 w-5" />
+          ) : (
+            <Share2 className="h-5 w-5" />
+          )}
         </button>
       </div>
     </div>

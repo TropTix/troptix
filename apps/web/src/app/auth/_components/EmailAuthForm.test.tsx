@@ -18,10 +18,6 @@ jest.mock('posthog-js/react', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, refresh: jest.fn() }),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: (msg: string) => mockToastError(msg), success: jest.fn() },
-}));
-const mockToastError = jest.fn();
 jest.mock('@marsidev/react-turnstile', () => ({
   Turnstile: ({
     onSuccess,
@@ -70,7 +66,6 @@ beforeEach(() => {
   mockSignIn.mockReset().mockResolvedValue({ error: null });
   mockVerify.mockReset();
   mockCapture.mockReset();
-  mockToastError.mockReset();
   mockPush.mockReset();
   widgetMounts = 0;
   container = document.createElement('div');
@@ -131,6 +126,18 @@ test('waits for a token, sends it, and gets a fresh one for the resend', async (
   expect(mockSignIn).toHaveBeenLastCalledWith('buyer@example.com', 'tok-2');
 });
 
+test('a failed send shows under the email field', async () => {
+  mockSignIn.mockResolvedValue({ error: { message: 'rate limited' } });
+  typeEmail('buyer@example.com');
+  await click('solve');
+  await click('Email me a sign-in code');
+
+  expect(container.textContent).toContain(
+    'Could not send your email. Please try again in a moment.'
+  );
+  expect(container.textContent).not.toContain('Check your email');
+});
+
 test('sends without a token when the widget errors', async () => {
   typeEmail('buyer@example.com');
   await click('fail');
@@ -163,7 +170,7 @@ test('a server error on verify says to try again and reports it', async () => {
   await reachCodeStep();
   await click('Verify code');
 
-  expect(mockToastError).toHaveBeenCalledWith(
+  expect(container.textContent).toContain(
     "We couldn't finish signing you in. Please try again."
   );
   expect(mockCapture).toHaveBeenCalledWith('auth_sign_in_failed', {
@@ -180,7 +187,7 @@ test('a wrong code is not reported', async () => {
   await reachCodeStep();
   await click('Verify code');
 
-  expect(mockToastError).toHaveBeenCalledWith(
+  expect(container.textContent).toContain(
     'That code is invalid or expired. Try again or resend it.'
   );
   expect(mockCapture).not.toHaveBeenCalled();

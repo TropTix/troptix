@@ -24,12 +24,12 @@ import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import { z } from 'zod';
 import { FormDivider } from './FormDivider';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 const RESEND_COOLDOWN_SECONDS = 45;
+const SEND_FAILED = 'Could not send your email. Please try again in a moment.';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 const emailSchema = z.object({
@@ -55,6 +55,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
   const posthog = usePostHog();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string>();
   const [captchaFailed, setCaptchaFailed] = useState(false);
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -83,20 +84,19 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
     // Turnstile tokens are single-use: remount the widget for a fresh one.
     setCaptchaToken(undefined);
     setCaptchaKey((k) => k + 1);
-    if (error) {
-      toast.error('Could not send your email. Please try again in a moment.');
-      return false;
-    }
+    if (error) return false;
     setResendIn(RESEND_COOLDOWN_SECONDS);
     return true;
   };
 
   const onSendEmail = async ({ email }: EmailValues) => {
     if (await sendCode(email)) setSentTo(email);
+    else emailForm.setError('email', { message: SEND_FAILED });
   };
 
   const onVerifyCode = async ({ code }: CodeValues) => {
     if (!sentTo) return;
+    setCodeError(null);
     const { error } = await verifyEmailOtp(sentTo, code);
     // A 5xx is our side failing (e.g. the provisioning trigger, ADR 0036); the
     // code itself may still be good, so keep it for the retry.
@@ -106,15 +106,14 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
         status: error.status,
         error_code: error.code,
       });
-      toast.error("We couldn't finish signing you in. Please try again.");
+      setCodeError("We couldn't finish signing you in. Please try again.");
       return;
     }
     if (error) {
-      toast.error('That code is invalid or expired. Try again or resend it.');
       codeForm.reset();
+      setCodeError('That code is invalid or expired. Try again or resend it.');
       return;
     }
-    toast.success('Signed in!');
     router.push(next);
     router.refresh();
   };
@@ -198,6 +197,11 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
                       </InputOTP>
                     </FormControl>
                     <FormMessage className="mt-2" />
+                    {codeError && (
+                      <p className="mt-2 text-sm text-destructive">
+                        {codeError}
+                      </p>
+                    )}
                   </FormItem>
                 )}
               />
@@ -225,7 +229,9 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
                   type="button"
                   className="text-primary hover:underline font-medium disabled:opacity-50 disabled:no-underline"
                   disabled={captchaPending}
-                  onClick={() => sendCode(sentTo)}
+                  onClick={async () => {
+                    setCodeError((await sendCode(sentTo)) ? null : SEND_FAILED);
+                  }}
                 >
                   resend the code
                 </button>
@@ -239,6 +245,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
             onClick={() => {
               setSentTo(null);
               setResendIn(0);
+              setCodeError(null);
               codeForm.reset();
             }}
           >

@@ -60,17 +60,8 @@ export function EventManagementNav({
         setIsPublished(!checked);
 
         if (response.status === 400 && data.validationErrors) {
-          const requirements = data.missingRequirements || [];
-          const errorMessage =
-            requirements.length > 0
-              ? `Missing requirements: ${requirements.slice(0, 3).join(', ')}${requirements.length > 3 ? '...' : ''}`
-              : data.error || 'Event cannot be published yet';
-
-          toast.error(errorMessage, {
-            duration: 3000,
-            description:
-              data.summary ||
-              `Please complete all required fields before publishing.`,
+          toast.error('Finish the event details to publish', {
+            description: 'The checklist on the edit page shows what’s missing.',
           });
           router.push(`/organizer/events/${eventId}/edit`);
         } else {
@@ -80,9 +71,7 @@ export function EventManagementNav({
       }
 
       setIsPublished(!data.isDraft);
-      toast.success(
-        data.isDraft ? 'Event unpublished' : 'Event published successfully'
-      );
+      toast.success(data.isDraft ? 'Event unpublished' : 'Event published');
     } catch (error) {
       setIsPublished(!checked);
       toast.error(
