@@ -72,6 +72,7 @@ beforeEach(() => {
   mockCapture.mockReset();
   mockToastError.mockReset();
   mockPush.mockReset();
+  sessionStorage.clear();
   widgetMounts = 0;
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -114,7 +115,7 @@ function typeEmail(value: string) {
 test('waits for a token, sends it, and gets a fresh one for the resend', async () => {
   jest.useFakeTimers();
   typeEmail('buyer@example.com');
-  expect(button('Email me a sign-in code').disabled).toBe(true);
+  expect(button('Checking your browser').disabled).toBe(true);
 
   await click('solve');
   await click('Email me a sign-in code');
@@ -189,7 +190,48 @@ test('a wrong code is not reported', async () => {
 test('a good code returns the buyer to where they were going', async () => {
   mockVerify.mockResolvedValue({ error: null });
   await reachCodeStep();
-  await click('Verify code');
 
   expect(mockPush).toHaveBeenCalledWith('/organizer/events');
+});
+
+test('trims and lowercases the address before sending', async () => {
+  typeEmail('  Buyer@Example.COM ');
+  await click('solve');
+  await click('Email me a sign-in code');
+
+  expect(mockSignIn).toHaveBeenCalledWith('buyer@example.com', 'tok-1');
+});
+
+test('a rate limit says to wait instead of retrying now', async () => {
+  mockSignIn.mockResolvedValue({
+    error: { message: 'rate', status: 429, code: 'over_email_send_rate_limit' },
+  });
+  typeEmail('buyer@example.com');
+  await click('solve');
+  await click('Email me a sign-in code');
+
+  expect(mockToastError).toHaveBeenCalledWith(
+    'Too many codes requested. Wait a minute, then try again.'
+  );
+  expect(container.textContent).not.toContain('Check your email');
+});
+
+test('a reload of the code step keeps the address', async () => {
+  typeEmail('buyer@example.com');
+  await click('solve');
+  await click('Email me a sign-in code');
+
+  act(() => root.unmount());
+  root = createRoot(container);
+  act(() => root.render(<EmailAuthForm />));
+
+  expect(container.textContent).toContain('We sent a 6-digit code to');
+  expect(container.textContent).toContain('buyer@example.com');
+});
+
+test('a good code forgets the address', async () => {
+  mockVerify.mockResolvedValue({ error: null });
+  await reachCodeStep();
+
+  expect(sessionStorage.length).toBe(0);
 });

@@ -16,13 +16,19 @@ import {
 } from '@/components/ui/input-otp';
 import { Input } from '@/components/ui/input';
 import { sendSignInCode, verifyEmailOtp } from '@/lib/supabaseAuth';
+import type { AuthError } from '@supabase/supabase-js';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { AUTH_EVENTS } from '@troptix/api/analytics';
 import { usePostHog } from 'posthog-js/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useRouter } from 'next/navigation';
-import { type CSSProperties, useEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -33,7 +39,11 @@ const RESEND_COOLDOWN_SECONDS = 45;
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 const emailSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Please enter a valid email address'),
 });
 const codeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your email'),
@@ -41,6 +51,49 @@ const codeSchema = z.object({
 
 type EmailValues = z.infer<typeof emailSchema>;
 type CodeValues = z.infer<typeof codeSchema>;
+
+// sessionStorage so a reload of the code step keeps the address (this tab only).
+const SENT_TO_KEY = 'troptix.signin.sentTo';
+const sentToListeners = new Set<() => void>();
+
+function readSentTo() {
+  try {
+    return sessionStorage.getItem(SENT_TO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSentTo(email: string | null) {
+  try {
+    if (email) sessionStorage.setItem(SENT_TO_KEY, email);
+    else sessionStorage.removeItem(SENT_TO_KEY);
+  } catch {
+    // Storage blocked: the code step just won't survive a reload.
+  }
+  sentToListeners.forEach((listener) => listener());
+}
+
+function subscribeSentTo(listener: () => void) {
+  sentToListeners.add(listener);
+  return () => {
+    sentToListeners.delete(listener);
+  };
+}
+
+function sendErrorMessage(error: AuthError) {
+  switch (error.code) {
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return 'Too many codes requested. Wait a minute, then try again.';
+    case 'captcha_failed':
+      return "We couldn't check that you're human. Reload the page and try again.";
+    case 'email_address_invalid':
+      return "That address can't receive email. Check it and try again.";
+    default:
+      return 'Could not send your email. Please try again in a moment.';
+  }
+}
 
 const decoyStyle: CSSProperties = {
   position: 'absolute',
@@ -53,7 +106,7 @@ const decoyStyle: CSSProperties = {
 export function EmailAuthForm({ next = '/' }: { next?: string }) {
   const router = useRouter();
   const posthog = usePostHog();
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const sentTo = useSyncExternalStore(subscribeSentTo, readSentTo, () => null);
   const [resendIn, setResendIn] = useState(0);
   const [captchaToken, setCaptchaToken] = useState<string>();
   const [captchaFailed, setCaptchaFailed] = useState(false);
@@ -84,7 +137,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
     setCaptchaToken(undefined);
     setCaptchaKey((k) => k + 1);
     if (error) {
-      toast.error('Could not send your email. Please try again in a moment.');
+      toast.error(sendErrorMessage(error));
       return false;
     }
     setResendIn(RESEND_COOLDOWN_SECONDS);
@@ -92,7 +145,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
   };
 
   const onSendEmail = async ({ email }: EmailValues) => {
-    if (await sendCode(email)) setSentTo(email);
+    if (await sendCode(email)) writeSentTo(email);
   };
 
   const onVerifyCode = async ({ code }: CodeValues) => {
@@ -114,6 +167,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
       codeForm.reset();
       return;
     }
+    writeSentTo(null);
     toast.success('Signed in!');
     router.push(next);
     router.refresh();
@@ -237,7 +291,7 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
             type="button"
             className="text-sm text-muted-foreground hover:text-foreground hover:underline mt-3"
             onClick={() => {
-              setSentTo(null);
+              writeSentTo(null);
               setResendIn(0);
               codeForm.reset();
             }}
@@ -289,7 +343,9 @@ export function EmailAuthForm({ next = '/' }: { next?: string }) {
             >
               {emailForm.formState.isSubmitting
                 ? 'Sending...'
-                : 'Email me a sign-in code'}
+                : captchaPending
+                  ? 'Checking your browser…'
+                  : 'Email me a sign-in code'}
             </Button>
           </form>
         </Form>
