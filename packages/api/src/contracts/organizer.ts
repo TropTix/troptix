@@ -15,6 +15,13 @@ export type EventStatus = z.infer<typeof eventStatusSchema>;
 export const orderStatusSchema = z.enum(['PENDING', 'CANCELLED', 'COMPLETED']);
 export type OrderStatusDto = z.infer<typeof orderStatusSchema>;
 
+/** Derived from the order's tickets; the order's own status never changes. */
+export const orderRefundStateSchema = z.enum(['none', 'partial', 'full']);
+export type OrderRefundState = z.infer<typeof orderRefundStateSchema>;
+
+export const refundStatusSchema = z.enum(['PENDING', 'SUCCEEDED', 'FAILED']);
+export type RefundStatusDto = z.infer<typeof refundStatusSchema>;
+
 /**
  * View-as: a Platform Owner may scope a **read** to another organizer
  * (ADR 0018). Ignored for non-platform-owners; never accepted by writes.
@@ -155,17 +162,39 @@ export const eventOrderRowSchema = z.object({
   ticketCount: z.number().int(),
   createdAt: z.string().datetime().nullable(),
   status: orderStatusSchema,
+  refundedTicketCount: z.number().int(),
+  refundState: orderRefundStateSchema,
 });
 export type EventOrderRow = z.infer<typeof eventOrderRowSchema>;
 
-export const orderLineItemSchema = z.object({
+export const orderTicketSchema = z.object({
+  id: z.string(),
   /** Falls back to 'Ticket' when the ticketType is gone/unknown. */
   name: z.string(),
-  quantity: z.number().int(),
-  unitPriceCents: z.number().int(),
-  subtotalCents: z.number().int(),
+  /** What was paid for this ticket, never the type's current list price. */
+  priceCents: z.number().int(),
+  feeCents: z.number().int(),
+  state: z.enum(['valid', 'checked_in', 'refunded', 'cancelled']),
+  refundable: z.boolean(),
+  /** What the buyer gets back for this ticket with the fee kept, and with it returned. */
+  refundCents: z.object({
+    feeKept: z.number().int(),
+    feeReturned: z.number().int(),
+  }),
 });
-export type OrderLineItem = z.infer<typeof orderLineItemSchema>;
+export type OrderTicket = z.infer<typeof orderTicketSchema>;
+
+export const orderRefundSchema = z.object({
+  id: z.string(),
+  createdAt: z.string().datetime(),
+  amountCents: z.number().int(),
+  feeRefunded: z.boolean(),
+  status: refundStatusSchema,
+  reason: z.string().nullable(),
+  issuedBy: z.string().nullable(),
+  tickets: z.array(z.object({ name: z.string(), quantity: z.number().int() })),
+});
+export type OrderRefund = z.infer<typeof orderRefundSchema>;
 
 export const orderDetailSchema = z.object({
   id: z.string(),
@@ -176,11 +205,20 @@ export const orderDetailSchema = z.object({
     email: z.string().nullable(),
     phone: z.string().nullable(),
   }),
-  lineItems: z.array(orderLineItemSchema),
+  tickets: z.array(orderTicketSchema),
   subtotalCents: z.number().int(),
   feesCents: z.number().int(),
   totalCents: z.number().int(),
   paymentMethod: z.string().nullable(),
+  refunds: z.array(orderRefundSchema),
+  /** Σ PENDING and SUCCEEDED refunds. */
+  refundedCents: z.number().int(),
+  refundState: orderRefundStateSchema,
+  /**
+   * The most a refund on this order may be: the Organization's unpaid
+   * earnings, or null when nothing on the order can be refunded.
+   */
+  refundLimitCents: z.number().int().nullable(),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 

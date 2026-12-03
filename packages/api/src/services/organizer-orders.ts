@@ -1,13 +1,20 @@
+import { OrderStatus, OrderType, TicketStatus } from '@troptix/db';
 import type { PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';
 import type {
   EventOrderRow,
   OrderDetail,
-  OrderLineItem,
+  OrderRefundState,
+  OrderTicket,
   ViewAsInput,
 } from '../contracts/organizer';
 import { NotFoundError } from './_shared/errors';
 import { customerDisplay, toCents } from './_shared/organizerMapping';
+import { unpaidEarningsCents } from './organizer-payouts';
+import {
+  REFUNDABLE_TICKET_STATUSES,
+  ticketRefundCents,
+} from './organizer-refunds';
 import { eventsInScope, resolveOrganizerScope } from './organizer-scope';
 
 /** Newest-N cap on the list read. The full set is the CSV export's job. */
@@ -55,14 +62,38 @@ export async function listEventOrders(
     throw new NotFoundError('Event not found');
   }
 
-  return rows.map((order) => ({
-    id: order.id,
-    customerDisplay: customerDisplay(order),
-    amountChargedCents: toCents(order.total),
-    ticketCount: order._count.tickets,
-    createdAt: order.createdAt?.toISOString() ?? null,
-    status: order.status,
-  }));
+  const refundedGroups = rows.length
+    ? await prisma.tickets.groupBy({
+        by: ['orderId'],
+        where: {
+          orderId: { in: rows.map((order) => order.id) },
+          status: TicketStatus.REFUNDED,
+        },
+        _count: { _all: true },
+      })
+    : [];
+  const refundedByOrder = new Map(
+    refundedGroups.map((group) => [group.orderId, group._count._all])
+  );
+
+  return rows.map((order) => {
+    const refunded = refundedByOrder.get(order.id) ?? 0;
+    return {
+      id: order.id,
+      customerDisplay: customerDisplay(order),
+      amountChargedCents: toCents(order.total),
+      ticketCount: order._count.tickets,
+      createdAt: order.createdAt?.toISOString() ?? null,
+      status: order.status,
+      refundedTicketCount: refunded,
+      refundState: refundStateOf(refunded, order._count.tickets),
+    };
+  });
+}
+
+function refundStateOf(refunded: number, total: number): OrderRefundState {
+  if (refunded === 0) return 'none';
+  return refunded === total ? 'full' : 'partial';
 }
 
 export async function getOrderDetail(
@@ -70,7 +101,8 @@ export async function getOrderDetail(
   actor: Actor,
   eventId: string,
   orderId: string,
-  input: ViewAsInput = {}
+  input: ViewAsInput = {},
+  now: Date = new Date()
 ): Promise<OrderDetail> {
   const scope = await resolveOrganizerScope(
     prisma,
@@ -103,11 +135,39 @@ export async function getOrderDetail(
       subtotalCents: true,
       feesCents: true,
       totalCents: true,
+      type: true,
+      stripePaymentId: true,
+      event: { select: { organizationId: true } },
       tickets: {
         select: {
+          id: true,
+          status: true,
+          refundId: true,
           subtotal: true,
-          ticketType: { select: { id: true, name: true, price: true } },
+          fees: true,
+          ticketType: { select: { name: true, price: true } },
         },
+        orderBy: { createdAt: 'asc' },
+      },
+      refunds: {
+        select: {
+          id: true,
+          createdAt: true,
+          amountCents: true,
+          feeRefunded: true,
+          status: true,
+          reason: true,
+          issuedBy: {
+            select: {
+              name: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+          tickets: { select: { ticketType: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: 'desc' },
       },
     },
   });
@@ -115,6 +175,16 @@ export async function getOrderDetail(
   if (!order) {
     throw new NotFoundError('Order not found');
   }
+
+  const paid =
+    order.status === OrderStatus.COMPLETED &&
+    order.type === OrderType.PAID &&
+    Boolean(order.stripePaymentId);
+  const tickets = order.tickets.map((ticket) => toOrderTicket(ticket, paid));
+  const refundedCount = tickets.filter((t) => t.state === 'refunded').length;
+  const refundLimitCents = tickets.some((t) => t.refundable)
+    ? await unpaidEarningsCents(prisma, order.event.organizationId, now)
+    : null;
 
   return {
     id: order.id,
@@ -125,7 +195,7 @@ export async function getOrderDetail(
       email: order.email,
       phone: order.telephoneNumber,
     },
-    lineItems: toLineItems(order.tickets),
+    tickets,
     // Prefer the reservation-era cents columns; fall back to the legacy floats
     // for orders written before that cutover.
     subtotalCents: order.subtotalCents ?? toCents(order.subtotal),
@@ -135,7 +205,78 @@ export async function getOrderDetail(
       order.cardType && order.cardLast4
         ? `${order.cardType} ····${order.cardLast4}`
         : null,
+    refunds: order.refunds.map((refund) => ({
+      id: refund.id,
+      createdAt: refund.createdAt.toISOString(),
+      amountCents: refund.amountCents,
+      feeRefunded: refund.feeRefunded,
+      status: refund.status,
+      reason: refund.reason,
+      issuedBy: fullName(refund.issuedBy) ?? refund.issuedBy.email,
+      tickets: countByName(
+        refund.tickets.map((t) => t.ticketType?.name ?? 'Ticket')
+      ),
+    })),
+    refundedCents: order.refunds
+      .filter((refund) => refund.status !== 'FAILED')
+      .reduce((sum, refund) => sum + refund.amountCents, 0),
+    refundState: refundStateOf(refundedCount, tickets.length),
+    refundLimitCents,
   };
+}
+
+const CHECKED_IN: TicketStatus[] = [
+  TicketStatus.NOT_AVAILABLE,
+  TicketStatus.USED,
+];
+
+function toOrderTicket(
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    refundId: string | null;
+    subtotal: number | null;
+    fees: number | null;
+    ticketType: { name: string; price: number } | null;
+  },
+  paidOrder: boolean
+): OrderTicket {
+  const priceCents = toCents(ticket.subtotal ?? ticket.ticketType?.price ?? 0);
+  const state: OrderTicket['state'] =
+    ticket.status === TicketStatus.REFUNDED
+      ? 'refunded'
+      : ticket.status === TicketStatus.CANCELLED
+        ? 'cancelled'
+        : CHECKED_IN.includes(ticket.status)
+          ? 'checked_in'
+          : 'valid';
+  const feeCents = toCents(ticket.fees);
+  const stored = {
+    subtotalCents: toCents(ticket.subtotal),
+    feesCents: feeCents,
+  };
+  return {
+    id: ticket.id,
+    name: ticket.ticketType?.name ?? 'Ticket',
+    priceCents,
+    feeCents,
+    state,
+    refundable:
+      paidOrder &&
+      priceCents > 0 &&
+      ticket.refundId === null &&
+      REFUNDABLE_TICKET_STATUSES.includes(ticket.status),
+    refundCents: {
+      feeKept: ticketRefundCents(stored, false),
+      feeReturned: ticketRefundCents(stored, true),
+    },
+  };
+}
+
+function countByName(names: string[]): { name: string; quantity: number }[] {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return Array.from(counts, ([name, quantity]) => ({ name, quantity }));
 }
 
 function fullName(order: {
@@ -148,46 +289,4 @@ function fullName(order: {
     .filter((part) => part?.trim())
     .join(' ');
   return joined || null;
-}
-
-/**
- * Σ what was actually paid, never quantity × list price, so lines reconcile
- * with the order after repricing/deletion; unit price is a per-ticket average.
- */
-function toLineItems(
-  tickets: {
-    subtotal: number | null;
-    ticketType: { id: string; name: string; price: number } | null;
-  }[]
-): OrderLineItem[] {
-  const byType = new Map<
-    string,
-    { name: string; quantity: number; subtotalDollars: number }
-  >();
-
-  for (const ticket of tickets) {
-    const key = ticket.ticketType?.id ?? '__none__';
-    const paid = ticket.subtotal ?? ticket.ticketType?.price ?? 0;
-    const existing = byType.get(key);
-    if (existing) {
-      existing.quantity += 1;
-      existing.subtotalDollars += paid;
-    } else {
-      byType.set(key, {
-        name: ticket.ticketType?.name ?? 'Ticket',
-        quantity: 1,
-        subtotalDollars: paid,
-      });
-    }
-  }
-
-  return Array.from(byType.values()).map((type) => {
-    const subtotalCents = toCents(type.subtotalDollars);
-    return {
-      name: type.name,
-      quantity: type.quantity,
-      unitPriceCents: Math.round(subtotalCents / type.quantity),
-      subtotalCents,
-    };
-  });
 }

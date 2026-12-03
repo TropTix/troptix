@@ -12,6 +12,7 @@ export interface EnrichedTicket extends PrismaTicket {
 export interface EnrichedOrder extends PrismaOrder {
   event: PrismaEvent;
   _count: { tickets: number };
+  refunds: { amountCents: number }[];
 }
 
 export async function getOrder(orderId: string): Promise<EnrichedOrder | null> {
@@ -21,6 +22,10 @@ export async function getOrder(orderId: string): Promise<EnrichedOrder | null> {
       include: {
         event: true,
         _count: { select: { tickets: true } },
+        refunds: {
+          where: { status: { not: 'FAILED' } },
+          select: { amountCents: true },
+        },
       },
     });
   } catch (error) {

@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import { viewAsInputSchema } from './organizer';
-
-export const refundStatusSchema = z.enum(['PENDING', 'SUCCEEDED', 'FAILED']);
-export type RefundStatusDto = z.infer<typeof refundStatusSchema>;
+import { refundStatusSchema, viewAsInputSchema } from './organizer';
 
 export const refundTicketsInputSchema = viewAsInputSchema.extend({
   eventId: z.string().min(1),

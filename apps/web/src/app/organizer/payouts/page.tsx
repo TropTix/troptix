@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import { formatCents } from '@/lib/dateUtils';
 import { userToActor } from '@/server/actor';
 import prisma from '@/server/prisma';
@@ -131,6 +132,13 @@ export default async function OrganizerPayoutsPage({
             />
           </section>
 
+          {payouts.refundedCents > 0 && (
+            <EarningsBreakdown
+              salesCents={payouts.salesCents}
+              refundedCents={payouts.refundedCents}
+            />
+          )}
+
           {!readOnly &&
             setup.complete &&
             connect?.state === 'needs_updates' && (
@@ -198,6 +206,40 @@ export default async function OrganizerPayoutsPage({
         />
       )}
     </div>
+  );
+}
+
+function EarningsBreakdown({
+  salesCents,
+  refundedCents,
+}: {
+  salesCents: number;
+  refundedCents: number;
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">How your earnings add up</CardTitle>
+        <CardDescription>All events, before payouts</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <div className="flex justify-between">
+          <span>Ticket sales, after absorbed fees</span>
+          <span className="tabular-nums">{formatCents(salesCents)}</span>
+        </div>
+        <div className="flex justify-between text-destructive">
+          <span>Refunds</span>
+          <span className="tabular-nums">−{formatCents(refundedCents)}</span>
+        </div>
+        <Separator />
+        <div className="flex justify-between font-semibold">
+          <span>Earned</span>
+          <span className="tabular-nums">
+            {formatCents(salesCents - refundedCents)}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
