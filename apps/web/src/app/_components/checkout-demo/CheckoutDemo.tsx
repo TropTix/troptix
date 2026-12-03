@@ -252,7 +252,11 @@ export default function CheckoutDemo({ events }: { events: DemoEvent[] }) {
           ))}
         </div>
 
-        <StatusBar />
+        <StatusBar
+          theme={
+            open ? buyTheme : themes[(reduced ? last : index) % events.length]
+          }
+        />
 
         <div
           className={cn(
@@ -533,9 +537,12 @@ function EventPage({
   );
 }
 
-function StatusBar() {
+function StatusBar({ theme }: { theme: CSSProperties | undefined }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-between px-7 text-[13px] font-semibold text-foreground">
+    <div
+      style={theme}
+      className="pointer-events-none absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-between px-7 text-[13px] font-semibold text-foreground transition-colors duration-500"
+    >
       <span>9:41</span>
       <span className="absolute left-1/2 top-2.5 h-6 w-[84px] -translate-x-1/2 rounded-full bg-neutral-950" />
       <span className="flex items-center gap-1">

@@ -1,11 +1,16 @@
-import { getEventDetail, NotFoundError } from '@troptix/api/server';
+import {
+  getEventDetail,
+  listPublicEvents,
+  NotFoundError,
+} from '@troptix/api/server';
 import type { EventPageTheme } from '@troptix/api';
 
 import prisma from '@/server/prisma';
 import { eventFlyerUrl } from '@/lib/supabase/storage';
 
-// Picked by hand. The last one is the event the demo buys a ticket for.
-const DEMO_EVENT_IDS = [
+// Picked by hand from production. The last one is the event the demo buys a
+// ticket for.
+const PRODUCTION_EVENT_IDS = [
   'MP0ZGN16ZMP3',
   'SIMCULJMKH21',
   'D2GM8FTZS2IO',
@@ -55,7 +60,17 @@ async function loadOne(eventId: string): Promise<DemoEvent | null> {
   }
 }
 
+// Preview and local databases don't have the production events.
+async function demoEventIds(): Promise<string[]> {
+  if (process.env.VERCEL_ENV === 'production') return PRODUCTION_EVENT_IDS;
+  const events = await listPublicEvents(prisma);
+  return events
+    .filter((e) => e.imageUrl)
+    .slice(0, PRODUCTION_EVENT_IDS.length)
+    .map((e) => e.id);
+}
+
 export async function loadDemoEvents(): Promise<DemoEvent[]> {
-  const events = await Promise.all(DEMO_EVENT_IDS.map(loadOne));
+  const events = await Promise.all((await demoEventIds()).map(loadOne));
   return events.filter((e): e is DemoEvent => e !== null);
 }
