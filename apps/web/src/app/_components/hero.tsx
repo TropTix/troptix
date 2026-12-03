@@ -27,7 +27,7 @@ export default function LandingHero() {
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative isolate overflow-hidden bg-neutral-950 -mt-16"
+      className="relative isolate overflow-hidden bg-background -mt-16"
     >
       <div
         aria-hidden
@@ -120,7 +120,7 @@ function HeroCopy({ prefersReduced }: { prefersReduced: boolean }) {
         id="hero-heading"
         className={cn(
           ENTER,
-          'text-[clamp(2.9rem,10vw,5.75rem)] font-bold leading-[1.02] tracking-tight text-white',
+          'text-[clamp(2.9rem,10vw,5.75rem)] font-bold leading-[1.02] tracking-tight text-foreground',
           displayFont.className
         )}
       >
@@ -163,7 +163,7 @@ function HeroCopy({ prefersReduced }: { prefersReduced: boolean }) {
         style={{ animationDelay: '120ms' }}
         className={cn(
           ENTER,
-          'mx-auto mt-5 max-w-[44ch] text-pretty text-base leading-relaxed text-white/60 sm:mt-6 sm:text-lg'
+          'mx-auto mt-5 max-w-[44ch] text-pretty text-base leading-relaxed text-muted-foreground sm:mt-6 sm:text-lg'
         )}
       >
         Set up your event in minutes. TropTix handles ticket sales, check-in,
@@ -176,14 +176,14 @@ function HeroCopy({ prefersReduced }: { prefersReduced: boolean }) {
       >
         <Link
           href="/organizer/events/new"
-          className="inline-flex h-14 items-center justify-center rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-[0_12px_32px_-12px] shadow-primary/55 transition-all hover:bg-primary/90 hover:shadow-[0_16px_40px_-14px] hover:shadow-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+          className="inline-flex h-14 items-center justify-center rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-[0_12px_32px_-12px] shadow-primary/55 transition-all hover:bg-primary/90 hover:shadow-[0_16px_40px_-14px] hover:shadow-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Create your event
         </Link>
 
         <Link
           href="/discover"
-          className="group inline-flex items-center gap-1.5 text-sm font-medium text-white/60 transition-colors hover:text-white"
+          className="group inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           Looking for tickets? Explore events
           <ArrowRight
