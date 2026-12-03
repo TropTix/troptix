@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ExternalLink, Shield } from 'lucide-react';
 import { listPlatformRefunds } from '@troptix/api/server';
 import {
+  FeatureFlag,
   platformRefundFilterSchema,
   type PlatformRefundFilter,
 } from '@troptix/api';
@@ -23,6 +24,7 @@ import {
 import { formatCents } from '@/lib/dateUtils';
 import { formatOrderNumber } from '@/lib/utils';
 import { getUserFromIdTokenCookie } from '@/server/authUser';
+import { isFlagEnabled } from '@/server/lib/featureFlags';
 import { userToActor } from '@/server/actor';
 import prisma from '@/server/prisma';
 
@@ -41,7 +43,13 @@ export default async function PlatformRefundsPage({
   if (!user) {
     redirect('/auth/signin');
   }
-  if (!user.isPlatformOwner) {
+  if (
+    !user.isPlatformOwner ||
+    !(await isFlagEnabled(FeatureFlag.REFUNDS, {
+      id: user.uid,
+      email: user.email,
+    }))
+  ) {
     notFound();
   }
 

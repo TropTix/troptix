@@ -21,7 +21,11 @@ import {
 } from './_shared/errors';
 import { createEvent } from './organizer-event-write';
 import { unpaidEarningsCents } from './organizer-payouts';
-import { refundTickets } from './organizer-refunds';
+import {
+  refundTickets,
+  resendLostRefunds,
+  settleStripeRefund,
+} from './organizer-refunds';
 
 const RUN = generateId().slice(0, 8);
 const OWNER_ID = `test-refund-owner-${RUN}`;
@@ -379,6 +383,25 @@ describe('refundTickets (real DB)', () => {
     expect(ticket.refundId).toBe(refund.id);
   });
 
+  it('refuses a ticket whose own refund would be $0', async () => {
+    const { orderId, ticketIds } = await makeOrder(2);
+    await prisma.tickets.update({
+      where: { id: ticketIds[1] },
+      data: { subtotal: null },
+    });
+    const { stripe, spy } = succeeding();
+
+    await expect(
+      refundTickets(prisma, stripe, OWNER, {
+        eventId,
+        orderId,
+        ticketIds,
+        refundFee: false,
+      })
+    ).rejects.toThrow(ConflictError);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('lets only one of two racing refunds claim the same ticket', async () => {
     const { orderId, ticketIds } = await makeOrder(1);
     const input = { eventId, orderId, ticketIds, refundFee: false };
@@ -398,5 +421,217 @@ describe('refundTickets (real DB)', () => {
       ConflictError
     );
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('settleStripeRefund (real DB)', () => {
+  async function pendingRefund() {
+    const { orderId, ticketIds } = await makeOrder(1);
+    const { stripe } = fakeStripe(async () => ({
+      id: `re_${generateId()}`,
+      status: 'pending' as const,
+    }));
+    const { refundId } = await refundTickets(prisma, stripe, OWNER, {
+      eventId,
+      orderId,
+      ticketIds,
+      refundFee: false,
+    });
+    const { stripeRefundId } = await prisma.refund.findUniqueOrThrow({
+      where: { id: refundId },
+    });
+    return {
+      refundId,
+      stripeRefundId: stripeRefundId!,
+      ticketId: ticketIds[0],
+    };
+  }
+
+  const event = (
+    id: string,
+    refundId: string,
+    status: Stripe.Refund['status']
+  ) => ({
+    id,
+    status,
+    metadata: { refundId },
+  });
+
+  const ticketOf = (id: string) =>
+    prisma.tickets.findUniqueOrThrow({ where: { id } });
+
+  it('finishes a pending refund when Stripe reports it succeeded', async () => {
+    const { refundId, stripeRefundId, ticketId } = await pendingRefund();
+    expect(await ticketOf(ticketId)).toMatchObject({
+      status: 'VALID',
+      refundId,
+    });
+
+    await settleStripeRefund(
+      prisma,
+      event(stripeRefundId, refundId, 'succeeded')
+    );
+    await settleStripeRefund(
+      prisma,
+      event(stripeRefundId, refundId, 'succeeded')
+    );
+
+    expect(
+      await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })
+    ).toMatchObject({ status: 'SUCCEEDED' });
+    expect(await ticketOf(ticketId)).toMatchObject({
+      status: 'REFUNDED',
+      refundId,
+    });
+    expect(await prisma.email.count({ where: { subjectId: refundId } })).toBe(
+      1
+    );
+  });
+
+  it('gives a refunded ticket back, still checked in, when the refund later fails', async () => {
+    const { refundId, stripeRefundId, ticketId } = await pendingRefund();
+    await prisma.tickets.update({
+      where: { id: ticketId },
+      data: { status: 'NOT_AVAILABLE', checkinTimestamp: new Date() },
+    });
+    await settleStripeRefund(
+      prisma,
+      event(stripeRefundId, refundId, 'succeeded')
+    );
+    const before = await unpaidEarningsCents(
+      prisma,
+      organizationId,
+      new Date()
+    );
+
+    await settleStripeRefund(prisma, event(stripeRefundId, refundId, 'failed'));
+
+    expect(
+      await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })
+    ).toMatchObject({ status: 'FAILED' });
+    expect(await ticketOf(ticketId)).toMatchObject({
+      status: 'NOT_AVAILABLE',
+      refundId: null,
+    });
+    expect(await unpaidEarningsCents(prisma, organizationId, new Date())).toBe(
+      before + PRICE
+    );
+    expect(
+      await prisma.email.count({
+        where: { idempotencyKey: `ticket-refund-${refundId}` },
+      })
+    ).toBe(0);
+  });
+
+  it('keeps a failed refund failed when a stale success arrives after it', async () => {
+    const { refundId, stripeRefundId, ticketId } = await pendingRefund();
+
+    await settleStripeRefund(prisma, event(stripeRefundId, refundId, 'failed'));
+    await settleStripeRefund(
+      prisma,
+      event(stripeRefundId, refundId, 'succeeded')
+    );
+
+    expect(
+      await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })
+    ).toMatchObject({ status: 'FAILED' });
+    expect(await ticketOf(ticketId)).toMatchObject({
+      status: 'VALID',
+      refundId: null,
+    });
+  });
+
+  it('ignores refunds TropTix did not create', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(
+      await settleStripeRefund(prisma, {
+        id: 're_x',
+        status: 'succeeded',
+        metadata: {},
+      })
+    ).toBeNull();
+    expect(
+      await settleStripeRefund(
+        prisma,
+        event('re_y', 'no-such-refund', 'succeeded')
+      )
+    ).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+});
+
+describe('resendLostRefunds (real DB)', () => {
+  const refundIdOf = (params: Stripe.RefundCreateParams) =>
+    (params.metadata || {}).refundId;
+
+  const lostAnswer = () =>
+    fakeStripe(async () => {
+      throw Object.assign(new Error('socket hang up'), {
+        type: 'StripeConnectionError',
+      });
+    });
+
+  async function lostRefund(minutesAgo: number) {
+    const { orderId, ticketIds } = await makeOrder(1);
+    const { stripe } = lostAnswer();
+    await expect(
+      refundTickets(prisma, stripe, OWNER, {
+        eventId,
+        orderId,
+        ticketIds,
+        refundFee: false,
+      })
+    ).rejects.toThrow('socket hang up');
+    const refund = await prisma.refund.findFirstOrThrow({ where: { orderId } });
+    await prisma.refund.update({
+      where: { id: refund.id },
+      data: { createdAt: new Date(Date.now() - minutesAgo * 60_000) },
+    });
+    return { refundId: refund.id, ticketId: ticketIds[0] };
+  }
+
+  it('resends an unanswered refund with the same key and settles it', async () => {
+    const { refundId, ticketId } = await lostRefund(10);
+    const fresh = await lostRefund(1);
+    const { stripe, spy } = succeeding();
+
+    await resendLostRefunds(prisma, stripe);
+
+    const calls = spy.mock.calls.filter(
+      ([params]) => refundIdOf(params) === refundId
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toMatchObject({ amount: PRICE });
+    expect(calls[0][1]).toEqual({
+      idempotencyKey: `ticket-refund-${refundId}`,
+    });
+    expect(
+      await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })
+    ).toMatchObject({ status: 'SUCCEEDED' });
+    expect(
+      await prisma.tickets.findUniqueOrThrow({ where: { id: ticketId } })
+    ).toMatchObject({ status: 'REFUNDED' });
+    expect(spy.mock.calls.some(([p]) => refundIdOf(p) === fresh.refundId)).toBe(
+      false
+    );
+  });
+
+  it('leaves a refund older than Stripe’s idempotency window for a person', async () => {
+    const { refundId } = await lostRefund(24 * 60);
+    const { stripe, spy } = succeeding();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { tooOld } = await resendLostRefunds(prisma, stripe);
+
+    expect(tooOld).toBeGreaterThanOrEqual(1);
+    expect(spy.mock.calls.some(([p]) => refundIdOf(p) === refundId)).toBe(
+      false
+    );
+    error.mockRestore();
+    await prisma.refund.update({
+      where: { id: refundId },
+      data: { status: 'FAILED' },
+    });
   });
 });

@@ -40,6 +40,7 @@ export type TestTicketType = { id: string; name: string };
 export type TestEvent = {
   id: string;
   name: string;
+  owner: { id: string; email: string };
   ticketTypes: Record<string, TestTicketType>;
 };
 
@@ -96,7 +97,12 @@ export class EventFactory {
       [eventId, name, userId, orgId, starts, ends]
     );
 
-    const out: TestEvent = { id: eventId, name, ticketTypes: {} };
+    const out: TestEvent = {
+      id: eventId,
+      name,
+      owner: { id: userId, email: `${userId}@troptix.test` },
+      ticketTypes: {},
+    };
     for (const t of ticketTypes) {
       const id = this.uid('ticket-type');
       const saleStarts = new Date(
@@ -212,6 +218,10 @@ export class EventFactory {
 
 export async function deleteEventChain(eventId: string) {
   await query(`delete from public."Tickets" where "eventId" = $1`, [eventId]);
+  await query(
+    `delete from public."Refund" where "orderId" in (select id from public."Orders" where "eventId" = $1)`,
+    [eventId]
+  );
   await query(`delete from public."Orders" where "eventId" = $1`, [eventId]);
   await query(`delete from public."Reservation" where "eventId" = $1`, [
     eventId,

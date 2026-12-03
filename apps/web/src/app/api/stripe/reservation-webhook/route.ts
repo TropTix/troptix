@@ -4,6 +4,7 @@ import {
   confirmPaid,
   enqueueDisputeNotice,
   paymentIntentIdOf,
+  settleStripeRefund,
 } from '@troptix/api/server';
 import prisma from '@/server/prisma';
 import { stripe } from '@/server/lib/stripe';
@@ -102,6 +103,16 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
       );
       await enqueueDisputeNotice(prisma, dispute.id);
       after(dispatchDueEmails);
+      return;
+    }
+
+    case 'refund.updated':
+    case 'refund.failed': {
+      const status = await settleStripeRefund(
+        prisma,
+        event.data.object as Stripe.Refund
+      );
+      if (status) after(dispatchDueEmails);
       return;
     }
 

@@ -57,6 +57,9 @@ export function RefundDialog({
     (sum, t) => sum + (t.refundCents.feeReturned - t.refundCents.feeKept),
     0
   );
+  const nothingBack = selected.some(
+    (t) => (refundFee ? t.refundCents.feeReturned : t.refundCents.feeKept) === 0
+  );
   const overLimit = buyerGetsCents > limitCents;
   const allPicked = picked.length === refundable.length;
 
@@ -86,7 +89,11 @@ export function RefundDialog({
         viewAsOrganizerUserId,
       });
       if (result.success) {
-        toast.success(`Refunded ${formatCents(buyerGetsCents)}`);
+        if (result.pending) {
+          toast(`Refund of ${formatCents(buyerGetsCents)} is processing`);
+        } else {
+          toast.success(`Refunded ${formatCents(buyerGetsCents)}`);
+        }
         reset(false);
       } else {
         setServerError(result.error);
@@ -146,6 +153,12 @@ export function RefundDialog({
                 </label>
               ))}
             </div>
+            {nothingBack && (
+              <p className="text-xs text-warning">
+                A ticket you picked only has money to return if the service fee
+                is refunded too.
+              </p>
+            )}
             {selected.some((t) => t.state === 'checked_in') && (
               <p className="text-xs text-warning">
                 A ticket you picked was already scanned at the door.
@@ -252,6 +265,7 @@ export function RefundDialog({
             variant="destructive"
             disabled={
               selected.length === 0 ||
+              nothingBack ||
               (overLimit && !asPlatformOwner) ||
               isPending
             }

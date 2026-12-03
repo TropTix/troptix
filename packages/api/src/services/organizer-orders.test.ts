@@ -275,6 +275,7 @@ describe('getOrderDetail', () => {
     });
     const detail = await getOrderDetail(prisma, OWNER, 'e1', 'o1');
     expect(detail.tickets[0].priceCents).toBe(2000);
+    expect(detail.tickets[0].refundable).toBe(false);
   });
 
   it('caps a refund at the Organization’s unpaid earnings', async () => {

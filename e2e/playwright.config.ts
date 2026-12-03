@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import {
   BASE_URL,
+  FAKE_AUTH_URL,
+  FAKE_POSTHOG_PORT,
   FAKE_STRIPE_URL,
   LOCAL_DB_URL,
   PORT,
@@ -40,6 +42,16 @@ export default defineConfig({
     {
       command: 'tsx scripts/fake-stripe.ts',
       url: `${FAKE_STRIPE_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'tsx scripts/fake-auth.ts',
+      url: `${FAKE_AUTH_URL}/auth/v1/health`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'tsx scripts/fake-posthog.ts',
+      port: FAKE_POSTHOG_PORT,
       reuseExistingServer: !process.env.CI,
     },
     {

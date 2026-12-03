@@ -123,8 +123,9 @@ a request cannot both spend the same unpaid earnings. Today it relies only on
 its one-open-request index, which does not cover this race.
 
 A crash between 4 and 5 leaves a `PENDING` row with claimed tickets. The
-webhook below settles it, and a retry with the same id gets Stripe's stored
-answer.
+webhook below settles it. When Stripe never saw the request, the
+reservation-expiry cron resends it with the same key after five minutes, inside
+Stripe's 24-hour idempotency window, and logs any refund older than that.
 
 ## Webhook
 
@@ -209,7 +210,10 @@ refunded tickets as refunded and hide their QR codes.
 
 ## Phases
 
-The UI ships dark behind a `refunds` PostHog flag until phase 4 lands.
+The UI ships dark behind a `refunds` PostHog flag: the order page's refund
+button, the server action and the Platform Refunds page. Rollout goes staff,
+then named organizers, then everyone; the flag comes out in its own PR after
+that.
 
 1. **Model, write and ledger.** Migration, seed, `refundTickets`, the ledger
    term, the Organization lock on payout requests, the buyer email, unit and
@@ -219,7 +223,7 @@ The UI ships dark behind a `refunds` PostHog flag until phase 4 lands.
 3. **Platform Owner.** View-as refund without the limit, the refunds page,
    ADR 0041.
 4. **Webhook and launch.** `refund.updated` handling, an e2e test against
-   fake Stripe, glossary update, flag removed.
+   fake Stripe, glossary update. The flag stays.
 
 ## Testing
 

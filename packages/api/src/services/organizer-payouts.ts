@@ -193,11 +193,7 @@ async function computeBalances(
   };
 }
 
-/**
- * Serializes every writer that spends an Organization's earnings — refunds
- * and payout requests — so two cannot both pass the balance check. Call
- * first inside the transaction.
- */
+// Refunds and payout requests take this first, so two can't spend the same earnings.
 export async function lockOrganizationLedger(
   tx: Prisma.TransactionClient,
   organizationId: string
