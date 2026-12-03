@@ -226,7 +226,7 @@ export default function CheckoutDemo({ events }: { events: DemoEvent[] }) {
   return (
     <div
       aria-hidden
-      className="relative mx-auto w-[300px] rounded-[48px] bg-neutral-950 p-[10px] shadow-[0_30px_60px_-30px_rgba(15,23,42,0.5)] ring-1 ring-black/10"
+      className="relative mx-auto w-[300px] rounded-[48px] bg-neutral-950 p-[10px] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/15"
     >
       <div
         ref={scope}
