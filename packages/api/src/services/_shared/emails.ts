@@ -3,6 +3,7 @@ import type { Prisma } from '@troptix/db';
 export const EMAIL_TYPES = {
   orderConfirmation: 'order_confirmation',
   refundNotice: 'refund_notice',
+  ticketRefund: 'ticket_refund',
   disputeNotice: 'dispute_notice',
 } as const;
 
@@ -33,4 +34,8 @@ export function orderConfirmationKey(orderId: string): string {
 
 export function refundNoticeKey(reservationId: string): string {
   return `refund-${reservationId}`;
+}
+
+export function ticketRefundKey(refundId: string): string {
+  return `ticket-refund-${refundId}`;
 }

@@ -65,6 +65,7 @@ export {
   getOrderDetail,
   ORDERS_LIST_LIMIT,
 } from './services/organizer-orders';
+export { refundTickets, ticketRefundCents } from './services/organizer-refunds';
 export { listTicketTypes } from './services/organizer-ticket-types';
 export { createEvent, updateEvent } from './services/organizer-event-write';
 export { recordOrganizerActivity } from './services/_shared/organizer-activity';
@@ -131,6 +132,8 @@ export {
   PayoutTermsNotAcceptedError,
   InsufficientPlatformBalanceError,
   StripeAccountRestrictedError,
+  RefundExceedsUnpaidEarningsError,
+  RefundRejectedError,
 } from './services/_shared/errors';
 
 export { appRouter, createCaller } from './trpc/routers';

@@ -56,11 +56,18 @@ interface AbsorbedGroupRow {
   quantity: bigint;
 }
 
+interface RefundedRow {
+  eventId: string;
+  amountCents: bigint;
+}
+
 interface Balances {
   releasedCents: number;
   availableCents: number;
   pendingCents: number;
   paidOutCents: number;
+  /** All earnings, released or not, minus open and paid requests. Not floored. */
+  unpaidCents: number;
 }
 
 /**
@@ -77,8 +84,9 @@ async function computeBalances(
   policy: PayoutPolicy,
   now: Date
 ): Promise<Balances> {
-  const [earnedRows, absorbedGroups, requestSums] = await Promise.all([
-    db.$queryRaw<EarnedRow[]>`
+  const [earnedRows, absorbedGroups, refundedRows, requestSums] =
+    await Promise.all([
+      db.$queryRaw<EarnedRow[]>`
       SELECT e."id" AS "eventId",
              e."endsAt" AS "endsAt",
              SUM(COALESCE(o."subtotalCents", ROUND(o."subtotal" * 100)::int, 0))::bigint AS "subtotalCents"
@@ -90,9 +98,9 @@ async function computeBalances(
       GROUP BY e."id", e."endsAt"
     `,
 
-    // fees = 0 on a priced ticket ⇔ sold under ABSORB_TICKET_FEES (a passed
-    // fee is never 0 when subtotal > 0, and free tickets absorb nothing).
-    db.$queryRaw<AbsorbedGroupRow[]>`
+      // fees = 0 on a priced ticket ⇔ sold under ABSORB_TICKET_FEES (a passed
+      // fee is never 0 when subtotal > 0, and free tickets absorb nothing).
+      db.$queryRaw<AbsorbedGroupRow[]>`
       SELECT t."eventId" AS "eventId",
              t."subtotal" AS "subtotal",
              COUNT(*)::bigint AS "quantity"
@@ -107,12 +115,26 @@ async function computeBalances(
       GROUP BY t."eventId", t."subtotal"
     `,
 
-    db.payoutRequest.groupBy({
-      by: ['status'],
-      where: { organizationId },
-      _sum: { amountCents: true },
-    }),
-  ]);
+      // PENDING counts: the tickets are claimed and the money is on its way back.
+      db.$queryRaw<RefundedRow[]>`
+      SELECT o."eventId" AS "eventId",
+             SUM(r."amountCents")::bigint AS "amountCents"
+      FROM "Refund" r
+      JOIN "Orders" o ON o."id" = r."orderId"
+      JOIN "Events" e ON e."id" = o."eventId"
+      WHERE r."status" IN ('PENDING', 'SUCCEEDED')
+        AND o."status" = 'COMPLETED'
+        AND e."organizationId" = ${organizationId}
+        AND e."deletedAt" IS NULL
+      GROUP BY o."eventId"
+    `,
+
+      db.payoutRequest.groupBy({
+        by: ['status'],
+        where: { organizationId },
+        _sum: { amountCents: true },
+      }),
+    ]);
 
   const absorbedByEvent = new Map<string, number>();
   for (const group of absorbedGroups) {
@@ -121,15 +143,26 @@ async function computeBalances(
     absorbedByEvent.set(group.eventId, prior + fee * Number(group.quantity));
   }
 
+  const refundedByEvent = new Map(
+    refundedRows.map((row) => [row.eventId, Number(row.amountCents)])
+  );
+
   let releasedCents = 0;
   let pendingCents = 0;
   for (const row of earnedRows) {
     // Clamped: a cheap absorb ticket type can derive a fee above its own
     // subtotal, and one event's deficit must not drain the others' earnings.
-    const earned = Math.max(
-      0,
-      Number(row.subtotalCents) - (absorbedByEvent.get(row.eventId) ?? 0)
-    );
+    // Refunds subtract after the clamp and are not clamped: a returned fee or
+    // a refund after payout is a real debt that later earnings pay off.
+    const earned =
+      Math.max(
+        0,
+        Number(row.subtotalCents) - (absorbedByEvent.get(row.eventId) ?? 0)
+      ) - (refundedByEvent.get(row.eventId) ?? 0);
+    if (earned < 0) {
+      releasedCents += earned;
+      continue;
+    }
     const split = releaseEarnings(earned, row.endsAt, policy, now);
     releasedCents += split.releasedCents;
     pendingCents += split.pendingCents;
@@ -138,18 +171,47 @@ async function computeBalances(
   const sumFor = (status: 'REQUESTED' | 'PAID') =>
     requestSums.find((row) => row.status === status)?._sum.amountCents ?? 0;
   const paidOutCents = sumFor('PAID');
+  const requestedCents = sumFor('REQUESTED');
 
   return {
     releasedCents,
     // Floored: released can shrink after money moved (an event soft-deleted,
     // a policy tightened) — show $0 and block requests, never a negative.
-    availableCents: Math.max(
-      0,
-      releasedCents - sumFor('REQUESTED') - paidOutCents
-    ),
+    availableCents: Math.max(0, releasedCents - requestedCents - paidOutCents),
     pendingCents,
     paidOutCents,
+    unpaidCents: releasedCents + pendingCents - requestedCents - paidOutCents,
   };
+}
+
+/**
+ * Serializes every writer that spends an Organization's earnings — refunds
+ * and payout requests — so two cannot both pass the balance check. Call
+ * first inside the transaction.
+ */
+export async function lockOrganizationLedger(
+  tx: Prisma.TransactionClient,
+  organizationId: string
+): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+}
+
+export async function unpaidEarningsCents(
+  db: Db,
+  organizationId: string,
+  now: Date
+): Promise<number> {
+  const org = await db.organization.findUniqueOrThrow({
+    where: { id: organizationId },
+    select: ORG_PAYOUT_SELECT,
+  });
+  const balances = await computeBalances(
+    db,
+    organizationId,
+    resolvePayoutPolicy(org),
+    now
+  );
+  return balances.unpaidCents;
 }
 
 export function toSetupState(org: {
@@ -254,8 +316,8 @@ export async function getPayouts(
 /**
  * Owner-only (Owner = "members and money"); never accepts a View-as target.
  * The one-open-request invariant is the partial unique index (one REQUESTED
- * row per organizationId): concurrent asks race to the insert and the loser's
- * P2002 maps to the pending-request error, so no isolation level is needed.
+ * row per organizationId); the ledger lock keeps a refund from spending the
+ * same earnings while the request is checked.
  * A no-org user gets PayoutSetupIncompleteError — no Organization certainly
  * means setup never happened, and the message points at the fix.
  */
@@ -282,40 +344,49 @@ export async function requestPayout(
   }
   if (!setup.termsAccepted) throw new PayoutTermsNotAcceptedError();
 
-  const open = await prisma.payoutRequest.count({
-    where: { organizationId: org.id, status: 'REQUESTED' },
-  });
-  if (open > 0) {
-    throw new PayoutRequestPendingError();
-  }
-
-  const balances = await computeBalances(
-    prisma,
-    org.id,
-    resolvePayoutPolicy(org),
-    now
-  );
-  if (input.amountCents <= 0 || input.amountCents > balances.availableCents) {
-    throw new InvalidPayoutAmountError(
-      'Requested amount exceeds the available balance'
-    );
-  }
-
   try {
-    const created = await prisma.payoutRequest.create({
-      data: {
-        organizationId: org.id,
-        requestedByUserId: actor.userId,
-        amountCents: input.amountCents,
-        note: input.note?.trim() || null,
-      },
-    });
+    const { created, availableCents } = await prisma.$transaction(
+      async (tx) => {
+        await lockOrganizationLedger(tx, org.id);
+        const open = await tx.payoutRequest.count({
+          where: { organizationId: org.id, status: 'REQUESTED' },
+        });
+        if (open > 0) {
+          throw new PayoutRequestPendingError();
+        }
+
+        const balances = await computeBalances(
+          tx,
+          org.id,
+          resolvePayoutPolicy(org),
+          now
+        );
+        if (
+          input.amountCents <= 0 ||
+          input.amountCents > balances.availableCents
+        ) {
+          throw new InvalidPayoutAmountError(
+            'Requested amount exceeds the available balance'
+          );
+        }
+
+        const created = await tx.payoutRequest.create({
+          data: {
+            organizationId: org.id,
+            requestedByUserId: actor.userId,
+            amountCents: input.amountCents,
+            note: input.note?.trim() || null,
+          },
+        });
+        return { created, availableCents: balances.availableCents };
+      }
+    );
     await recordOrganizerActivity(options.activity, actor, scope, {
       action: ORGANIZER_EVENTS.payoutRequested,
       details: {
         payout_request_id: created.id,
         amount_cents: created.amountCents,
-        available_cents: balances.availableCents,
+        available_cents: availableCents,
       },
     });
     return toRequestDto(created);

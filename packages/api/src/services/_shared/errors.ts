@@ -90,3 +90,24 @@ export class StripeAccountRestrictedError extends Error {
     this.name = 'StripeAccountRestrictedError';
   }
 }
+
+/** An Organizer's refund would spend more than they have not been paid yet. */
+export class RefundExceedsUnpaidEarningsError extends Error {
+  constructor(
+    public readonly unpaidCents: number,
+    public readonly amountCents: number
+  ) {
+    super(
+      `The refund of ${amountCents} cents exceeds the ${unpaidCents} cents of unpaid earnings`
+    );
+    this.name = 'RefundExceedsUnpaidEarningsError';
+  }
+}
+
+/** Stripe refused the refund; its tickets are released and nothing moved. */
+export class RefundRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RefundRejectedError';
+  }
+}

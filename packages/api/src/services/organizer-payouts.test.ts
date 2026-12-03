@@ -50,6 +50,7 @@ interface FakeOpts {
     subtotal: number | null;
     quantity: bigint;
   }[];
+  refundedRows?: { eventId: string; amountCents: bigint }[];
   requestSums?: { status: string; _sum: { amountCents: number | null } }[];
   requests?: unknown[];
   openCount?: number;
@@ -60,9 +61,10 @@ function fakePrisma(opts: FakeOpts = {}) {
     .fn()
     .mockResolvedValue(opts.org === undefined ? DEFAULT_ORG : opts.org);
   const queryRaw = vi.fn(async (strings: TemplateStringsArray) => {
-    if (strings.join('').includes('FROM "Orders"')) {
-      return opts.earnedRows ?? [];
-    }
+    const sql = strings.join('');
+    if (sql.includes('FOR UPDATE')) return [];
+    if (sql.includes('FROM "Refund"')) return opts.refundedRows ?? [];
+    if (sql.includes('FROM "Orders"')) return opts.earnedRows ?? [];
     return opts.absorbedGroups ?? [];
   });
   const groupBy = vi.fn().mockResolvedValue(opts.requestSums ?? []);
@@ -202,6 +204,53 @@ describe('getPayouts — earnings math', () => {
     expect(result.availableCents).toBe(10000);
   });
 
+  it('subtracts refunds from the event they belong to', async () => {
+    const { prisma } = fakePrisma({
+      earnedRows: [
+        { eventId: 'e-old', endsAt: daysAgo(30), subtotalCents: 10000n },
+        { eventId: 'e-live', endsAt: daysAgo(-10), subtotalCents: 5000n },
+      ],
+      refundedRows: [
+        { eventId: 'e-old', amountCents: 2500n },
+        { eventId: 'e-live', amountCents: 1000n },
+      ],
+    });
+
+    const result = await getPayouts(prisma, OWNER, {}, NOW);
+    expect(result.availableCents).toBe(7500);
+    expect(result.pendingCents).toBe(4000);
+  });
+
+  it('lets a refund that returns an absorbed fee push an event below zero', async () => {
+    const { prisma } = fakePrisma({
+      earnedRows: [
+        // One $25.00 absorb ticket: earned 2500 − 250 = 2250, refunded in
+        // full with the fee, so this event owes 250.
+        { eventId: 'e-refunded', endsAt: daysAgo(30), subtotalCents: 2500n },
+        { eventId: 'e-old', endsAt: daysAgo(30), subtotalCents: 10000n },
+      ],
+      absorbedGroups: [{ eventId: 'e-refunded', subtotal: 25, quantity: 1n }],
+      refundedRows: [{ eventId: 'e-refunded', amountCents: 2500n }],
+    });
+
+    const result = await getPayouts(prisma, OWNER, {}, NOW);
+    expect(result.availableCents).toBe(9750);
+  });
+
+  it('takes a deficit out of released earnings, not pending', async () => {
+    const { prisma } = fakePrisma({
+      earnedRows: [
+        { eventId: 'e-old', endsAt: daysAgo(30), subtotalCents: 1000n },
+        { eventId: 'e-live', endsAt: daysAgo(-10), subtotalCents: 5000n },
+      ],
+      refundedRows: [{ eventId: 'e-old', amountCents: 3000n }],
+    });
+
+    const result = await getPayouts(prisma, OWNER, {}, NOW);
+    expect(result.availableCents).toBe(0);
+    expect(result.pendingCents).toBe(5000);
+  });
+
   it('floors available at zero when payouts exceed released earnings', async () => {
     const { prisma } = fakePrisma({
       earnedRows: [
@@ -312,6 +361,19 @@ describe('requestPayout', () => {
     await expect(
       requestPayout(prisma, OWNER, { amountCents: 10001 }, NOW)
     ).rejects.toThrow(InvalidPayoutAmountError);
+  });
+
+  it('checks the balance under the Organization ledger lock', async () => {
+    const { prisma, queryRaw } = fakePrisma({
+      org: { ...DEFAULT_ORG, ...SETUP_DONE },
+      earnedRows: [
+        { eventId: 'e-old', endsAt: daysAgo(30), subtotalCents: 10000n },
+      ],
+    });
+    await requestPayout(prisma, OWNER, { amountCents: 5000 }, NOW);
+    const sql = queryRaw.mock.calls.map(([strings]) => strings.join(''));
+    expect(sql[0]).toContain('FOR UPDATE');
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it('creates the request with the org, actor, and amount', async () => {
