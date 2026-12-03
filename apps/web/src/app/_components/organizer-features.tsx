@@ -1,128 +1,131 @@
-import { Bricolage_Grotesque } from 'next/font/google';
+import { Anton } from 'next/font/google';
 import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { themeStyle } from '@/lib/flyerTheme';
 
-const displayFont = Bricolage_Grotesque({ subsets: ['latin'] });
+const posterFont = Anton({ weight: '400', subsets: ['latin'] });
 
-// On Deck: Aftersun (LWS4IB3VE39A) as it is on TropTix: its flyer, stored
-// palette and ticket types.
-const AFTERSUN = {
-  flyer:
-    'https://mxcttyliflmqpyweisnh.supabase.co/storage/v1/object/public/event-flyers/0048a85f-4a7b-4ddb-ad84-00b8b4524c91.png',
-  palette: { dominant: '#B24837', candidates: ['#B24837'], chosenAccent: null },
-  ticketTypes: [
-    { name: 'Super Early Bird', price: '$65' },
-    { name: 'Early Bird', price: '$75' },
-    { name: 'General', price: '$85' },
-  ],
-};
+const FLYER_BUCKET =
+  'https://mxcttyliflmqpyweisnh.supabase.co/storage/v1/object/public/event-flyers';
 
-type Beat = {
-  when: string;
-  title: string;
-  body: string;
-  detail?: React.ReactNode;
-};
+const EVENTS = [
+  {
+    name: 'On Deck: Aftersun',
+    kind: 'Sunset party cruise',
+    flyer: '0048a85f-4a7b-4ddb-ad84-00b8b4524c91.png',
+  },
+  {
+    name: 'Masters of Medicine 2027',
+    kind: 'Medical conference',
+    flyer: 'fe761997-58fe-4821-b373-78a48732a7f7.png',
+  },
+  {
+    name: 'The Garden Live',
+    kind: 'Live music',
+    flyer: 'fc229b92-709f-430e-af05-07c3ede08491.jpg',
+  },
+  {
+    name: 'Campion College 10-Year Reunion',
+    kind: 'Class reunion',
+    flyer: '71313453-5d2b-4e4a-949a-2cf010c83cb4.jpg',
+  },
+  {
+    name: 'On Deck',
+    kind: 'Party series',
+    flyer: '9e2ad5ab-490f-406f-9012-1b4167c8fc3f.jpg',
+  },
+  {
+    name: 'Masters of Medicine',
+    kind: 'Medical conference',
+    flyer: 'ee7f455a-c32b-483a-a35c-04fcad730642.jpg',
+  },
+];
 
-const BEATS: Beat[] = [
+const FEATURES = [
   {
-    when: 'Weeks out',
-    title: 'The flyer goes up',
-    body: 'Upload the flyer and the event page takes its colors, the way this section does. Each ticket type gets its own price, limit and sale window.',
-    detail: (
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {AFTERSUN.ticketTypes.map((t) => (
-          <li
-            key={t.name}
-            className="rounded-full border border-foreground/15 bg-card px-3 py-1 text-xs"
-          >
-            {t.name}{' '}
-            <span className="font-semibold tabular-nums">{t.price}</span>
-          </li>
-        ))}
-      </ul>
-    ),
+    word: 'Tickets',
+    line: 'Early bird, general, VIP. Each with its own price, limit and sale window.',
   },
   {
-    when: 'On sale',
-    title: 'One link does the selling',
-    body: 'Post the link and buyers pay by card in a few taps. Sales by ticket type show up on your dashboard as they happen.',
+    word: 'Codes',
+    line: 'Promoter and guest-list tickets that only show up with a code.',
   },
   {
-    when: 'The week of',
-    title: 'Promoters get their own code',
-    body: 'An access code unlocks a ticket type only promoters and guest lists can see.',
+    word: 'The door',
+    line: 'Scan tickets with the TropTix Organizer app, or find a guest by name.',
   },
-  {
-    when: 'Sunday, 5pm',
-    title: 'Doors',
-    body: 'Scan tickets at the door with the TropTix Organizer app, or look a guest up by name.',
-  },
-  {
-    when: 'After',
-    title: 'Get paid',
-    body: 'Request a payout to your bank from the dashboard.',
-  },
+  { word: 'Payouts', line: 'Request a payout to your bank.' },
 ];
 
 export default function OrganizerFeatures() {
   return (
     <section
       aria-labelledby="organizer-features-heading"
-      style={themeStyle('wash', AFTERSUN.palette)}
-      className="bg-background px-5 py-20 text-foreground sm:py-28"
+      className="bg-neutral-950 px-5 py-20 text-white sm:py-28"
     >
-      <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-16">
-        <div className="md:sticky md:top-24 md:self-start">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            On Deck: Aftersun · Port Royal
-          </p>
-          <h2
-            id="organizer-features-heading"
-            className={cn(
-              'mt-3 text-balance text-3xl font-bold tracking-tight sm:text-4xl',
-              displayFont.className
-            )}
-          >
-            From flyer to payout
-          </h2>
-          <p className="mt-4 text-pretty leading-relaxed text-muted-foreground">
-            On Deck runs Aftersun, a sunset party cruise, on TropTix. This is
-            what that takes, step by step.
-          </p>
-          <div className="relative mt-8 aspect-4/5 w-full max-w-sm overflow-hidden rounded-2xl shadow-lg">
-            <Image
-              src={AFTERSUN.flyer}
-              alt="On Deck: Aftersun flyer"
-              fill
-              sizes="(min-width: 768px) 384px, 100vw"
-              className="object-cover"
-            />
-          </div>
-        </div>
+      <div className="mx-auto max-w-6xl">
+        <h2
+          id="organizer-features-heading"
+          className={cn(
+            'text-[clamp(2.75rem,9vw,6.5rem)] uppercase leading-[0.92]',
+            posterFont.className
+          )}
+        >
+          Fetes. Reunions.
+          <br />
+          Conferences.
+        </h2>
+        <p className="mt-5 max-w-md text-lg text-white/60">
+          Organizers across Jamaica already sell with TropTix.
+        </p>
 
-        <ol className="relative border-l border-foreground/15 md:mt-28">
-          {BEATS.map((beat) => (
-            <li key={beat.title} className="relative pb-10 pl-7 last:pb-0">
-              <span
-                aria-hidden
-                className="absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-primary"
-              />
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                {beat.when}
+        <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6">
+          {EVENTS.map((event) => (
+            <li key={event.flyer}>
+              <div className="relative aspect-4/5 overflow-hidden rounded-lg bg-white/5">
+                <Image
+                  src={`${FLYER_BUCKET}/${event.flyer}`}
+                  alt={`${event.name} flyer`}
+                  fill
+                  sizes="(min-width: 768px) 360px, 50vw"
+                  className="object-cover"
+                />
+              </div>
+              <p className="mt-3 text-sm font-semibold leading-snug sm:text-base">
+                {event.name}
               </p>
-              <h3 className="mt-1.5 text-lg font-semibold tracking-tight">
-                {beat.title}
-              </h3>
-              <p className="mt-1 max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground">
-                {beat.body}
-              </p>
-              {beat.detail}
+              <p className="text-sm text-white/50">{event.kind}</p>
             </li>
           ))}
-        </ol>
+        </ul>
+
+        <dl className="mt-24 border-t border-white/15">
+          {FEATURES.map((f) => (
+            <div
+              key={f.word}
+              className="grid gap-2 border-b border-white/15 py-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-center md:gap-8"
+            >
+              <dt
+                className={cn(
+                  'text-5xl uppercase leading-none sm:text-6xl',
+                  posterFont.className
+                )}
+              >
+                {f.word}
+              </dt>
+              <dd className="text-base text-white/70 sm:text-lg">{f.line}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <Link
+          href="/organizer/events/new"
+          className="mt-12 inline-flex h-14 items-center gap-2 rounded-full bg-white px-8 text-base font-semibold text-neutral-950 transition-colors hover:bg-white/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+        >
+          Create your event <ArrowRight className="size-4" />
+        </Link>
       </div>
     </section>
   );
