@@ -36,6 +36,8 @@ pnpm --filter @troptix/e2e test:ui     # Playwright UI mode
   `lib/auth.ts` signs a test in as a fixture's Users row by inserting a
   confirmed `auth.users` row with the same email, which the provisioning
   trigger links.
+- PostHog is `scripts/fake-posthog.ts` on port 3215. It turns on the flags in
+  `E2E_FLAGS` (`lib/env.ts`) for the server's checks; every other flag is off.
 - Stripe is faked at the network edge, following Stripe's guidance to mock
   its UI and API in automated tests. `scripts/fake-stripe.ts` stands in for
   `api.stripe.com` on port 3211 (Checkout Sessions, refunds, PaymentIntents)

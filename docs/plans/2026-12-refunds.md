@@ -1,6 +1,6 @@
 ---
 title: Refunds — organizer and Platform Owner
-status: done
+status: active
 created: 2026-12-01
 tracking-issue: #678
 ---
@@ -210,7 +210,10 @@ refunded tickets as refunded and hide their QR codes.
 
 ## Phases
 
-The UI shipped dark behind a `refunds` PostHog flag until phase 4 removed it.
+The UI ships dark behind a `refunds` PostHog flag: the order page's refund
+button, the server action and the Platform Refunds page. Rollout goes staff,
+then named organizers, then everyone; the flag comes out in its own PR after
+that.
 
 1. **Model, write and ledger.** Migration, seed, `refundTickets`, the ledger
    term, the Organization lock on payout requests, the buyer email, unit and
@@ -220,7 +223,7 @@ The UI shipped dark behind a `refunds` PostHog flag until phase 4 removed it.
 3. **Platform Owner.** View-as refund without the limit, the refunds page,
    ADR 0041.
 4. **Webhook and launch.** `refund.updated` handling, an e2e test against
-   fake Stripe, glossary update, flag removed.
+   fake Stripe, glossary update. The flag stays.
 
 ## Testing
 

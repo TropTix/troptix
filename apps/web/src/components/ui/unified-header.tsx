@@ -56,11 +56,13 @@ function UserMenu({
   user,
   isOrganizerRoute,
   isPlatformOwner,
+  refundsEnabled,
   onSignOut,
 }: {
   user: Parameters<typeof getUserInitials>[0];
   isOrganizerRoute: boolean;
   isPlatformOwner: boolean;
+  refundsEnabled: boolean;
   onSignOut: () => Promise<void>;
 }) {
   return (
@@ -125,12 +127,14 @@ function UserMenu({
                 Platform Payouts
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/organizer/platform/refunds">
-                <Shield className="mr-2 h-4 w-4" />
-                Platform Refunds
-              </Link>
-            </DropdownMenuItem>
+            {refundsEnabled && (
+              <DropdownMenuItem asChild>
+                <Link href="/organizer/platform/refunds">
+                  <Shield className="mr-2 h-4 w-4" />
+                  Platform Refunds
+                </Link>
+              </DropdownMenuItem>
+            )}
           </>
         )}
         <DropdownMenuSeparator />
@@ -150,6 +154,7 @@ export default function UnifiedHeader() {
   const payoutsEnabled = useFeatureFlagAfterMount(
     FeatureFlag.ORGANIZER_PAYOUTS
   );
+  const refundsEnabled = useFeatureFlagAfterMount(FeatureFlag.REFUNDS);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -255,6 +260,7 @@ export default function UnifiedHeader() {
               user={user}
               isOrganizerRoute={!!isOrganizerRoute}
               isPlatformOwner={userIsPlatformOwner}
+              refundsEnabled={refundsEnabled === true}
               onSignOut={handleSignOut}
             />
           ) : (

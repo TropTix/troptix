@@ -5,8 +5,10 @@ import prisma from '@/server/prisma';
 import { getServerUser } from '@/server/authUser';
 import { userToActor } from '@/server/actor';
 import { stripe } from '@/server/lib/stripe';
+import { isFlagEnabled } from '@/server/lib/featureFlags';
 import { formatCents } from '@/lib/dateUtils';
 import {
+  FeatureFlag,
   refundTicketsInputSchema,
   type RefundTicketsInput,
 } from '@troptix/api';
@@ -34,6 +36,14 @@ export async function refundTickets(
   const user = await getServerUser();
   if (!user) {
     return { success: false, error: 'Authentication required.' };
+  }
+  if (
+    !(await isFlagEnabled(FeatureFlag.REFUNDS, {
+      id: user.uid,
+      email: user.email,
+    }))
+  ) {
+    return { success: false, error: 'Refunds are not available yet.' };
   }
 
   const { eventId, orderId } = parsed.data;
