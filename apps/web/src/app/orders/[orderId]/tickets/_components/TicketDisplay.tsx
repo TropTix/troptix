@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, CalendarDays, MapPin } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getDateFormatter } from '@/lib/dateUtils';
 import { formatOrderNumber } from '@/lib/utils';
 
 export type TicketInfo = {
@@ -22,16 +23,6 @@ export type TicketInfo = {
 };
 
 const VOID_STATUSES = new Set(['CANCELLED', 'REFUNDED']);
-
-function formatDate(date: Date | string) {
-  return new Date(date).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
 
 export default function TicketDisplayManager({
   tickets,
@@ -142,7 +133,10 @@ export default function TicketDisplayManager({
           </h1>
           <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="h-4 w-4" />
-            {formatDate(ticket.event.startsAt)}
+            {getDateFormatter(
+              new Date(ticket.event.startsAt),
+              'EEE, MMM d, h:mm a'
+            )}
           </p>
           {(ticket.event.venue || ticket.event.address) && (
             <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
