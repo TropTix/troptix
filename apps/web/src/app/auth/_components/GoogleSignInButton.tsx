@@ -7,11 +7,13 @@ import React from 'react';
 import { toast } from 'sonner';
 
 interface GoogleSignInButtonProps {
+  next: string;
   text?: string;
   disabled?: boolean;
 }
 
 export function GoogleSignInButton({
+  next,
   text = 'Continue with Google',
   disabled = false,
 }: GoogleSignInButtonProps) {
@@ -19,7 +21,7 @@ export function GoogleSignInButton({
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
-    const { error } = await signInWithGoogle();
+    const { error } = await signInWithGoogle(next);
     if (error) {
       toast.error('Failed to sign in with Google. Please try again.');
       setIsLoading(false);

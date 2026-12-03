@@ -1,7 +1,8 @@
-import { NextResponse, after } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 import type { AuthError, EmailOtpType } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { captureSignInFailed } from '@/server/lib/analytics';
+import { AUTH_NEXT_COOKIE, safeNextPath } from '@/lib/signInRedirect';
 
 type ServerFailure = { status?: number; errorCode?: string };
 
@@ -12,24 +13,11 @@ function serverFailure(error: AuthError | null): ServerFailure | undefined {
   return { status: error.status, errorCode: error.code };
 }
 
-// Parse, then compare origins. A string check like startsWith('/') misses the
-// shapes a URL parser folds into the authority component.
-function resolveNext(next: string | null, origin: string): string {
-  if (!next) return `${origin}/`;
-  try {
-    const target = new URL(next, origin);
-    return target.origin === origin ? target.toString() : `${origin}/`;
-  } catch {
-    return `${origin}/`;
-  }
-}
-
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = searchParams.get('next') ?? '/';
 
   const supabase = await createClient();
 
@@ -56,7 +44,10 @@ export async function GET(request: Request) {
   }
 
   if (!failed) {
-    return NextResponse.redirect(resolveNext(next, origin));
+    const next = safeNextPath(request.cookies.get(AUTH_NEXT_COOKIE)?.value);
+    const response = NextResponse.redirect(new URL(next, origin).toString());
+    response.cookies.delete(AUTH_NEXT_COOKIE);
+    return response;
   }
   if (failure) {
     const reported = failure;

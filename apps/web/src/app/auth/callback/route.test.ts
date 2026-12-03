@@ -14,6 +14,7 @@ jest.mock('@/server/lib/analytics', () => ({
 }));
 
 import type { AuthError } from '@supabase/supabase-js';
+import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { captureSignInFailed } from '@/server/lib/analytics';
 import { GET } from './route';
@@ -23,8 +24,10 @@ const mockCaptureSignInFailed = captureSignInFailed as jest.Mock;
 
 const APP_ORIGIN = 'https://example.com';
 
-function makeRequest(query: string) {
-  return new Request(`${APP_ORIGIN}/auth/callback${query}`);
+function makeRequest(query: string, next?: string) {
+  return new NextRequest(`${APP_ORIGIN}/auth/callback${query}`, {
+    headers: next ? { cookie: `auth_next=${encodeURIComponent(next)}` } : {},
+  });
 }
 
 function mockSupabase({
@@ -46,36 +49,29 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('redirect-target resolution', () => {
-  const cases: Array<[string, string]> = [
-    ['absent', ''],
-    ['/orders', '?next=%2Forders'],
-    ['//evil.example', '?next=%2F%2Fevil.example'],
-    ['@evil.example', '?next=%40evil.example'],
-    ['.evil.example', '?next=.evil.example'],
-    ['https://evil.example', '?next=https%3A%2F%2Fevil.example'],
-    ['\\evil.example', '?next=%5Cevil.example'],
-  ];
+describe('redirect target', () => {
+  it.each([
+    ['absent', undefined],
+    ['//evil.example', '//evil.example'],
+    ['https://evil.example', 'https://evil.example'],
+    ['\\evil.example', '\\evil.example'],
+  ])('a next cookie of %s stays on the app origin', async (_label, next) => {
+    mockSupabase();
+    const res = await GET(makeRequest('?code=abc123', next));
+    expect(new URL(res.headers.get('location')!).origin).toBe(APP_ORIGIN);
+  });
 
-  it.each(cases)(
-    'next=%s stays on the app origin',
-    async (_label, nextQuery) => {
-      mockSupabase();
-      const sep = nextQuery ? '&' : '?';
-      const request = makeRequest(`${nextQuery}${sep}code=abc123`);
-
-      const res = await GET(request);
-      const location = res.headers.get('location')!;
-
-      expect(new URL(location).host).toBe('example.com');
-    }
-  );
+  it('clears the next cookie once used', async () => {
+    mockSupabase();
+    const res = await GET(makeRequest('?code=abc123', '/orders'));
+    expect(res.headers.get('set-cookie')).toMatch(/^auth_next=;/);
+  });
 });
 
 describe('flow cases', () => {
-  it('redirects to the resolved next on a successful code exchange', async () => {
+  it('redirects to the next cookie on a successful code exchange', async () => {
     mockSupabase();
-    const request = makeRequest('?code=abc123&next=/orders');
+    const request = makeRequest('?code=abc123', '/orders');
 
     const res = await GET(request);
     const location = res.headers.get('location')!;
@@ -84,9 +80,9 @@ describe('flow cases', () => {
     expect(new URL(location).pathname).toBe('/orders');
   });
 
-  it('redirects to the resolved next on a successful token_hash + type verification', async () => {
+  it('redirects to the next cookie on a successful token_hash + type verification', async () => {
     mockSupabase();
-    const request = makeRequest('?token_hash=tok123&type=email&next=/orders');
+    const request = makeRequest('?token_hash=tok123&type=email', '/orders');
 
     const res = await GET(request);
     const location = res.headers.get('location')!;
@@ -97,14 +93,14 @@ describe('flow cases', () => {
 
   it('redirects to sign-in with an error when neither code nor token_hash is present', async () => {
     mockSupabase();
-    const request = makeRequest('?next=/orders');
+    const request = makeRequest('', '/orders');
 
     const res = await GET(request);
     const location = res.headers.get('location')!;
 
     expect(location).toBe(`${APP_ORIGIN}/auth/signin?error=auth`);
 
-    const resNoType = await GET(makeRequest('?token_hash=tok123&next=/orders'));
+    const resNoType = await GET(makeRequest('?token_hash=tok123', '/orders'));
     expect(resNoType.headers.get('location')).toBe(
       `${APP_ORIGIN}/auth/signin?error=auth`
     );
@@ -112,7 +108,7 @@ describe('flow cases', () => {
 
   it('redirects to sign-in with an error when Supabase returns an error', async () => {
     mockSupabase({ exchangeError: new Error('nope') });
-    const request = makeRequest('?code=abc123&next=/orders');
+    const request = makeRequest('?code=abc123', '/orders');
 
     const res = await GET(request);
     const location = res.headers.get('location')!;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/supabase/proxy';
+import { safeNextPath, signInHref } from '@/lib/signInRedirect';
 
 // Session-establishing/clearing routes must always run — the redirect-away-from-
 // /auth/* rule would otherwise bounce an authenticated user off signout.
@@ -25,12 +26,14 @@ export async function proxy(req: NextRequest) {
   const isAuthenticated = Boolean(claims);
 
   if (isAuthPage && isAuthenticated) {
-    return redirectPreservingCookies(new URL('/', req.url), response);
+    const next = safeNextPath(req.nextUrl.searchParams.get('next'));
+    return redirectPreservingCookies(new URL(next, req.url), response);
   }
 
   if (isProtected && !isAuthenticated) {
+    const here = `${req.nextUrl.pathname}${req.nextUrl.search}`;
     return redirectPreservingCookies(
-      new URL('/auth/signin', req.url),
+      new URL(signInHref(here), req.url),
       response
     );
   }

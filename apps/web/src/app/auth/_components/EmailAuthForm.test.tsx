@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 const mockSignIn = jest.fn();
 const mockVerify = jest.fn();
 const mockCapture = jest.fn();
+const mockPush = jest.fn();
 let widgetMounts = 0;
 
 jest.mock('@/lib/supabaseAuth', () => ({
@@ -15,7 +16,7 @@ jest.mock('posthog-js/react', () => ({
   usePostHog: () => ({ capture: mockCapture }),
 }));
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
+  useRouter: () => ({ push: mockPush, refresh: jest.fn() }),
 }));
 jest.mock('sonner', () => ({
   toast: { error: (msg: string) => mockToastError(msg), success: jest.fn() },
@@ -70,11 +71,12 @@ beforeEach(() => {
   mockVerify.mockReset();
   mockCapture.mockReset();
   mockToastError.mockReset();
+  mockPush.mockReset();
   widgetMounts = 0;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(<EmailAuthForm />));
+  act(() => root.render(<EmailAuthForm next="/organizer/events" />));
 });
 
 afterEach(() => {
@@ -182,4 +184,12 @@ test('a wrong code is not reported', async () => {
     'That code is invalid or expired. Try again or resend it.'
   );
   expect(mockCapture).not.toHaveBeenCalled();
+});
+
+test('a good code returns the buyer to where they were going', async () => {
+  mockVerify.mockResolvedValue({ error: null });
+  await reachCodeStep();
+  await click('Verify code');
+
+  expect(mockPush).toHaveBeenCalledWith('/organizer/events');
 });
