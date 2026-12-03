@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { sweepExpiredHolds } from '@troptix/api/server';
+import { resendLostRefunds, sweepExpiredHolds } from '@troptix/api/server';
 import prisma from '@/server/prisma';
 import { stripe } from '@/server/lib/stripe';
 
 /**
  * Cancel-then-release (ADR 0018): the sweep expires each hold's Checkout
  * Session before handing inventory back, so a payment can never land after release.
+ * The same run resends refunds Stripe never answered.
  */
 export const runtime = 'nodejs';
 
@@ -18,7 +19,8 @@ export async function POST(req: Request) {
 
   try {
     const result = await sweepExpiredHolds(prisma, stripe);
-    return NextResponse.json({ success: true, ...result });
+    const refunds = await resendLostRefunds(prisma, stripe);
+    return NextResponse.json({ success: true, ...result, refunds });
   } catch (error) {
     console.error('[ExpireReservations] Sweep failed:', error);
     const details = error instanceof Error ? error.message : 'Unknown error';

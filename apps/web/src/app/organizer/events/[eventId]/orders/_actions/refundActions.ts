@@ -19,7 +19,9 @@ import {
   UnauthorizedError,
 } from '@troptix/api/server';
 
-type ActionResult = { success: true } | { success: false; error: string };
+type ActionResult =
+  | { success: true; pending: boolean }
+  | { success: false; error: string };
 
 export async function refundTickets(
   input: RefundTicketsInput
@@ -36,8 +38,13 @@ export async function refundTickets(
 
   const { eventId, orderId } = parsed.data;
   try {
-    await refundTicketsService(prisma, stripe, userToActor(user), parsed.data);
-    return { success: true };
+    const { status } = await refundTicketsService(
+      prisma,
+      stripe,
+      userToActor(user),
+      parsed.data
+    );
+    return { success: true, pending: status === 'PENDING' };
   } catch (error) {
     return failure(error);
   } finally {

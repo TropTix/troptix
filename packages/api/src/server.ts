@@ -67,6 +67,7 @@ export {
 } from './services/organizer-orders';
 export {
   refundTickets,
+  resendLostRefunds,
   settleStripeRefund,
   ticketRefundCents,
 } from './services/organizer-refunds';

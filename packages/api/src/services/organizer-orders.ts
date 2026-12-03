@@ -260,6 +260,8 @@ function toOrderTicket(
     subtotalCents: toCents(ticket.subtotal),
     feesCents: feeCents,
   };
+  const feeKept = ticketRefundCents(stored, false);
+  const feeReturned = ticketRefundCents(stored, true);
   return {
     id: ticket.id,
     name: ticket.ticketType?.name ?? 'Ticket',
@@ -268,12 +270,9 @@ function toOrderTicket(
     state,
     refundable:
       paidOrder &&
-      priceCents > 0 &&
+      feeReturned > 0 &&
       ticket.refundId === null &&
       REFUNDABLE_TICKET_STATUSES.includes(ticket.status),
-    refundCents: {
-      feeKept: ticketRefundCents(stored, false),
-      feeReturned: ticketRefundCents(stored, true),
-    },
+    refundCents: { feeKept, feeReturned },
   };
 }

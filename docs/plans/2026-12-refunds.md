@@ -123,8 +123,9 @@ a request cannot both spend the same unpaid earnings. Today it relies only on
 its one-open-request index, which does not cover this race.
 
 A crash between 4 and 5 leaves a `PENDING` row with claimed tickets. The
-webhook below settles it, and a retry with the same id gets Stripe's stored
-answer.
+webhook below settles it. When Stripe never saw the request, the
+reservation-expiry cron resends it with the same key after five minutes, inside
+Stripe's 24-hour idempotency window, and logs any refund older than that.
 
 ## Webhook
 
