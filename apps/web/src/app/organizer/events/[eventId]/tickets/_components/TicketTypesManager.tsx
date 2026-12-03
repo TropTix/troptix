@@ -46,7 +46,7 @@ export function TicketTypesManager({
   return (
     <div className="space-y-4">
       {viewAs && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           You are viewing another organizer&rsquo;s event. Changes you make here
           go live on their event page and are logged.
         </p>

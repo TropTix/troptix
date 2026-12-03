@@ -4,42 +4,43 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: hsl(210 40% 98.04%);
-  --foreground: hsl(217.24 32.58% 17.45%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(217.24 32.58% 17.45%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(217.24 32.58% 17.45%);
+  color-scheme: dark;
+  --background: hsl(0 0% 3.9%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(0 0% 7.5%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(0 0% 9%);
+  --popover-foreground: hsl(0 0% 98%);
   --primary: hsl(238.73 83.53% 66.67%);
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(220 13.04% 90.98%);
-  --secondary-foreground: hsl(216.92 19.12% 26.67%);
-  --muted: hsl(220 14.29% 95.88%);
-  --muted-foreground: hsl(220 8.94% 46.08%);
-  --accent: hsl(226.45 100% 93.92%);
-  --accent-foreground: hsl(216.92 19.12% 26.67%);
-  --destructive: hsl(0 84.24% 60.2%);
+  --secondary: hsl(0 0% 14.9%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(0 0% 12%);
+  --muted-foreground: hsl(0 0% 64%);
+  --accent: hsl(238 35% 20%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 72% 58%);
   --destructive-foreground: hsl(0 0% 100%);
-  --success: hsl(142 71% 29%);
-  --success-foreground: hsl(0 0% 100%);
-  --warning: hsl(35 92% 33%);
-  --warning-foreground: hsl(0 0% 100%);
-  --border: hsl(216 12.2% 83.92%);
-  --input: hsl(216 12.2% 83.92%);
+  --success: hsl(142 64% 45%);
+  --success-foreground: hsl(142 80% 8%);
+  --warning: hsl(38 92% 55%);
+  --warning-foreground: hsl(30 80% 10%);
+  --border: hsl(0 0% 100% / 12%);
+  --input: hsl(0 0% 100% / 15%);
   --ring: hsl(238.73 83.53% 66.67%);
   --chart-1: hsl(238.73 83.53% 66.67%);
   --chart-2: hsl(243.4 75.36% 58.63%);
   --chart-3: hsl(244.52 57.94% 50.59%);
   --chart-4: hsl(243.65 54.5% 41.37%);
   --chart-5: hsl(242.17 47.43% 34.31%);
-  --sidebar: hsl(0 0% 98%);
-  --sidebar-foreground: hsl(240 5.3% 26.1%);
-  --sidebar-primary: hsl(240 5.9% 10%);
-  --sidebar-primary-foreground: hsl(0 0% 98%);
-  --sidebar-accent: hsl(240 4.8% 95.9%);
-  --sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --sidebar-border: hsl(220 13% 91%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  --sidebar: hsl(0 0% 7.5%);
+  --sidebar-foreground: hsl(0 0% 90%);
+  --sidebar-primary: hsl(238.73 83.53% 66.67%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(0 0% 14.9%);
+  --sidebar-accent-foreground: hsl(0 0% 98%);
+  --sidebar-border: hsl(0 0% 100% / 10%);
+  --sidebar-ring: hsl(238.73 83.53% 66.67%);
   --radius: 0.5rem;
 }
 
@@ -102,8 +103,8 @@
 
 /*
   Tailwind v4 changed the default border color to `currentcolor`; this keeps
-  un-colored `border` utilities v3-gray, covering the pseudo-elements the
-  `border-border` default below misses.
+  un-colored `border` utilities on the theme border color, covering the
+  pseudo-elements the `border-border` default below misses.
 */
 @layer base {
   *,
@@ -111,7 +112,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--border, currentcolor);
   }
 
   * {

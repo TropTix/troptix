@@ -52,7 +52,7 @@ export default function SuccessTicket({
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-accent">
       <div className="flex flex-1 flex-col overflow-y-auto px-6 pb-28 pt-12 text-center">
-        <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-white text-primary shadow-sm">
+        <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-card text-primary shadow-sm">
           <span className="text-xl font-black tracking-tighter">T</span>
         </div>
         <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">
@@ -88,7 +88,7 @@ export default function SuccessTicket({
           type="button"
           onClick={onShare}
           aria-label="Share"
-          className="grid h-[52px] w-[52px] place-items-center rounded-2xl border border-black/10 bg-black/5 text-foreground transition-colors hover:bg-black/10"
+          className="grid h-[52px] w-[52px] place-items-center rounded-2xl border border-border bg-foreground/5 text-foreground transition-colors hover:bg-foreground/10"
         >
           <Share2 className="h-5 w-5" />
         </button>

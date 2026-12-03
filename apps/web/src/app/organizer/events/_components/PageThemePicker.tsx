@@ -38,7 +38,7 @@ export function PreviewDots({
       {colors.map((c, i) => (
         <span
           key={i}
-          className="h-4 w-4 rounded-full border border-black/10"
+          className="h-4 w-4 rounded-full border border-foreground/15"
           style={{ background: c }}
         />
       ))}
@@ -93,7 +93,7 @@ export function PageThemePicker({
                 disabled={disabled || value === 'off'}
                 onClick={() => onPickAccent(hex)}
                 className={cn(
-                  'h-8 w-8 rounded-full border border-black/10 transition-shadow',
+                  'h-8 w-8 rounded-full border border-foreground/15 transition-shadow',
                   hex === lead && 'ring-2 ring-primary ring-offset-2',
                   (disabled || value === 'off') &&
                     'cursor-not-allowed opacity-50'

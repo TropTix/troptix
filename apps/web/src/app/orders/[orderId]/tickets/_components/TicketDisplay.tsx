@@ -58,7 +58,7 @@ export default function TicketDisplayManager({
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-8 pt-4">
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background px-5 pb-8 pt-4">
       <div className="flex items-center justify-between">
         <Link
           href="/orders"
@@ -105,7 +105,7 @@ export default function TicketDisplayManager({
         )}
 
         <div className="w-full px-6 text-center">
-          <div className="relative mx-auto h-[236px] w-[236px]">
+          <div className="relative mx-auto box-content h-[236px] w-[236px] rounded-3xl bg-white p-5">
             <div className={isVoid ? 'opacity-20' : ''}>
               <QRCodeSVG
                 value={ticket.id}

@@ -3,7 +3,7 @@ import { Ticket } from 'lucide-react';
 
 const SkeletonOrderCard = () => {
   return (
-    <div className="max-w-lg bg-white rounded-xl shadow-lg p-4 flex flex-row items-center space-y-0 space-x-4 mx-auto">
+    <div className="max-w-lg bg-card rounded-xl shadow-lg p-4 flex flex-row items-center space-y-0 space-x-4 mx-auto">
       <div className="my-auto">
         <Skeleton className="w-[150px] h-[150px] rounded" />
       </div>

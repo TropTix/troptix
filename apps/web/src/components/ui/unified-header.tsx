@@ -159,7 +159,6 @@ export default function UnifiedHeader() {
   }
 
   const isOrganizerRoute = pathname?.startsWith('/organizer');
-  const isHome = pathname === '/';
   // The explicit grant from /api/user/me — display only; the server enforces.
   const userIsPlatformOwner = user?.isPlatformOwner ?? false;
 
@@ -181,21 +180,14 @@ export default function UnifiedHeader() {
     <header
       className={cn(
         'fixed w-full z-30 transition-all duration-300 ease-in-out border-b',
-        'backdrop-blur-md backdrop-saturate-150',
-        isHome
-          ? hasScrolled
-            ? 'bg-neutral-950/85'
-            : 'bg-neutral-950/55'
-          : hasScrolled
-            ? 'bg-background/85'
-            : 'bg-background/55',
+        hasScrolled
+          ? 'bg-background/85 backdrop-blur-md backdrop-saturate-150'
+          : 'bg-background/55 backdrop-blur-md backdrop-saturate-150',
         hasScrolled && !isOrganizerRoute ? 'shadow-lg' : '',
         isOrganizerRoute
           ? 'border-primary/20'
           : hasScrolled
-            ? isHome
-              ? 'border-white/10'
-              : 'border-border'
+            ? 'border-border'
             : 'border-transparent'
       )}
     >
@@ -232,14 +224,7 @@ export default function UnifiedHeader() {
               ))
             ) : (
               <>
-                <Button
-                  variant="ghost"
-                  className={cn(
-                    'p-2',
-                    isHome && 'text-white hover:bg-white/10 hover:text-white'
-                  )}
-                  asChild
-                >
+                <Button variant="ghost" className="p-2 " asChild>
                   <Link href="/discover" aria-label="Explore events">
                     <Search className="h-5 w-5" />
                     <span className="hidden md:inline ml-2">
@@ -248,14 +233,7 @@ export default function UnifiedHeader() {
                   </Link>
                 </Button>
                 {user?.id && (
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      'p-2',
-                      isHome && 'text-white hover:bg-white/10 hover:text-white'
-                    )}
-                    asChild
-                  >
+                  <Button variant="ghost" className="p-2 " asChild>
                     <Link href="/orders" aria-label="Tickets">
                       <Ticket className="h-5 w-5" />
                       <span className="hidden md:inline ml-2">Tickets</span>

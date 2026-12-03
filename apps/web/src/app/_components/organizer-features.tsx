@@ -63,7 +63,7 @@ export default function OrganizerFeatures() {
   return (
     <section
       aria-labelledby="organizer-features-heading"
-      className="bg-neutral-950 px-5 py-20 text-white sm:py-28"
+      className="bg-background px-5 py-20 text-foreground sm:py-28"
     >
       <div className="mx-auto max-w-6xl">
         <h2
@@ -77,14 +77,14 @@ export default function OrganizerFeatures() {
           <br />
           Conferences.
         </h2>
-        <p className="mt-5 max-w-md text-lg text-white/60">
+        <p className="mt-5 max-w-md text-lg text-muted-foreground">
           Organizers across Jamaica already sell with TropTix.
         </p>
 
         <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6">
           {EVENTS.map((event) => (
             <li key={event.flyer}>
-              <div className="relative aspect-4/5 overflow-hidden rounded-lg bg-white/5">
+              <div className="relative aspect-4/5 overflow-hidden rounded-lg bg-muted">
                 <Image
                   src={`${FLYER_BUCKET}/${event.flyer}`}
                   alt={`${event.name} flyer`}
@@ -96,16 +96,16 @@ export default function OrganizerFeatures() {
               <p className="mt-3 text-sm font-semibold leading-snug sm:text-base">
                 {event.name}
               </p>
-              <p className="text-sm text-white/50">{event.kind}</p>
+              <p className="text-sm text-muted-foreground">{event.kind}</p>
             </li>
           ))}
         </ul>
 
-        <dl className="mt-24 border-t border-white/15">
+        <dl className="mt-24 border-t">
           {FEATURES.map((f) => (
             <div
               key={f.word}
-              className="grid gap-2 border-b border-white/15 py-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-center md:gap-8"
+              className="grid gap-2 border-b py-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-center md:gap-8"
             >
               <dt
                 className={cn(
@@ -115,14 +115,16 @@ export default function OrganizerFeatures() {
               >
                 {f.word}
               </dt>
-              <dd className="text-base text-white/70 sm:text-lg">{f.line}</dd>
+              <dd className="text-base text-muted-foreground sm:text-lg">
+                {f.line}
+              </dd>
             </div>
           ))}
         </dl>
 
         <Link
           href="/organizer/events/new"
-          className="mt-12 inline-flex h-14 items-center gap-2 rounded-full bg-white px-8 text-base font-semibold text-neutral-950 transition-colors hover:bg-white/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+          className="mt-12 inline-flex h-14 items-center gap-2 rounded-full bg-foreground px-8 text-base font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Create your event <ArrowRight className="size-4" />
         </Link>
