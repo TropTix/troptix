@@ -7,12 +7,14 @@ const mockPrisma = {
 const mockConfirmPaid = jest.fn();
 const mockDispatchEmails = jest.fn();
 const mockEnqueueDisputeNotice = jest.fn();
+const mockSettleStripeRefund = jest.fn();
 const mockAfterTasks: Promise<unknown>[] = [];
 
 jest.mock('@/server/prisma', () => ({ __esModule: true, default: mockPrisma }));
 jest.mock('@troptix/api/server', () => ({
   confirmPaid: mockConfirmPaid,
   enqueueDisputeNotice: mockEnqueueDisputeNotice,
+  settleStripeRefund: mockSettleStripeRefund,
   paymentIntentIdOf: (session: { payment_intent?: string | { id: string } }) =>
     typeof session.payment_intent === 'string'
       ? session.payment_intent
@@ -174,5 +176,45 @@ describe('reservation webhook', () => {
     expect(mockEnqueueDisputeNotice).toHaveBeenCalledWith(mockPrisma, 'dp_1');
     await Promise.all(mockAfterTasks);
     expect(mockDispatchEmails).toHaveBeenCalled();
+  });
+
+  it.each(['refund.created', 'refund.updated', 'refund.failed'])(
+    'settles a %s event, then sends due emails',
+    async (type) => {
+      mockSettleStripeRefund.mockResolvedValue('SUCCEEDED');
+      const refund = {
+        id: 're_1',
+        object: 'refund',
+        status: 'succeeded',
+        metadata: { refundId: 'refund_1' },
+      };
+
+      const res = await post({
+        id: `evt_${type}`,
+        object: 'event',
+        type,
+        data: { object: refund },
+      });
+
+      expect(res.status).toBe(200);
+      expect(mockSettleStripeRefund).toHaveBeenCalledWith(mockPrisma, refund);
+      await Promise.all(mockAfterTasks);
+      expect(mockDispatchEmails).toHaveBeenCalled();
+    }
+  );
+
+  it('sends nothing for a refund TropTix did not make', async () => {
+    mockSettleStripeRefund.mockResolvedValue(null);
+
+    const res = await post({
+      id: 'evt_3',
+      object: 'event',
+      type: 'refund.created',
+      data: { object: { id: 're_2', object: 'refund', metadata: {} } },
+    });
+
+    expect(res.status).toBe(200);
+    await Promise.all(mockAfterTasks);
+    expect(mockDispatchEmails).not.toHaveBeenCalled();
   });
 });
