@@ -16,6 +16,20 @@ const nextConfig = {
     ];
   },
 
+  // No page is meant to be embedded; framing would let another site overlay
+  // the sign-in or pay buttons (clickjacking).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ];
+  },
+
   async rewrites() {
     return [
       {
