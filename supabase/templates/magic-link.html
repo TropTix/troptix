@@ -15,7 +15,7 @@
 
       No sign-in link: mail scanners open links, which confirms the
       address and provisions a "Users" row for a request nobody finished (ADR 0038).
-      "1 hour" matches otp_expiry in config.toml; change both together.
+      "10 minutes" matches otp_expiry in config.toml; change both together.
     -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -90,8 +90,8 @@
         overflow: hidden;
         mso-hide: all;
       "
-      >Your TropTix sign-in code is {{ .Token }}. It expires in 1 hour. Never
-      share it with anyone.</span
+      >Your TropTix sign-in code is {{ .Token }}. It expires in 10 minutes.
+      Never share it with anyone.</span
     >
 
     <table
@@ -230,7 +230,7 @@
                               color: #4b5563;
                             "
                           >
-                            Expires in 1 hour
+                            Expires in 10 minutes
                           </td>
                         </tr>
                       </table>
