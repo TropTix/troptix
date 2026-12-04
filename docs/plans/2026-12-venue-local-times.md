@@ -107,6 +107,17 @@ be carried across.
    saving.
 8. **Operational timestamps use `<LocalTime>`.** Order placed, refund issued,
    check-in, created and updated. They carry no label.
+9. **Dashboard days are the viewer's days** (decided 2026-12-03). A sale is an
+   operational timestamp, so "Today", "Yesterday" and each chart bar follow
+   the zone of the person looking. This applies to the Organization dashboard
+   and the per-Event overview alike, so the two never disagree. A Server
+   Component cannot know the viewer's zone, so a small client component in
+   the organizer layout writes it to a `tz` cookie from
+   `Intl.DateTimeFormat().resolvedOptions().timeZone`. If the cookie was
+   missing or differs, it calls `router.refresh()`. The server passes the
+   cookie to `getDashboard` and `getEventOverview` as a `timeZone` argument,
+   and ignores a value `Intl` rejects. The mobile app sends its device zone
+   as the same tRPC input.
 
 ## Backfill
 
@@ -194,8 +205,13 @@ the browser's zone under a zone that says otherwise.
    checking labelled Kingston and New York times on an Android and an iOS
    device, and adds the polyfills if either is wrong. Mobile shows times but
    never picks a zone, so it does not need `Intl.supportedValuesOf`.
-6. **Dashboard days (#441).** Day boundaries and chart buckets follow the
-   zone chosen under "Open questions".
+6. **Dashboard days (#441).** The `tz` cookie and the `timeZone` argument
+   (decision 9). `startOfUtcDay` and `addUtcDays` give way to start-of-day in
+   that zone. `createdAt` holds UTC digits without a zone, so the SQL tags
+   it as UTC, moves it to the viewer's clock, truncates, and turns the bucket
+   back into a moment:
+   `date_trunc(bucket, ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE tz) AT TIME ZONE tz`. Days of 23 and 25
+   hours, at DST changes, get their own tests.
 
 Separate from this plan and safe to ship at any time: **#454**, checkout
 refusing a ticket type whose Event has ended. It is a missing check, not a
@@ -230,11 +246,6 @@ zone problem.
 
 ## Open questions
 
-1. **Dashboard days.** The org dashboard mixes Events that may sit in
-   different zones. Options: the viewer's zone, sent by a cookie a client
-   component sets; or the zone most of the Organization's upcoming Events use.
-   The per-Event overview can use the Event's zone either way. Phase 6 waits
-   on this.
-2. **Label style.** `6:00 PM EST` follows the ADR. London reads `GMT+1` in
+1. **Label style.** `6:00 PM EST` follows the ADR. London reads `GMT+1` in
    summer because ICU has no short name for BST. Acceptable, or spell the
    zone city instead (`6:00 PM Kingston time`)?
