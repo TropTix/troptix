@@ -129,7 +129,9 @@ Stripe's 24-hour idempotency window, and logs any refund older than that.
 
 ## Webhook
 
-The reservation webhook handles `refund.updated`. It finds the `Refund` by
+The reservation webhook handles `refund.created`, `refund.updated` and
+`refund.failed`. `refund.created` settles a refund whose API answer was lost
+without waiting for the cron. It finds the `Refund` by
 `metadata.refundId`, records the final status, and on `failed` releases the
 tickets back to their prior status and tells the Organizer on the order page.
 A refund made in the Stripe dashboard has no `Refund` row; the webhook logs a

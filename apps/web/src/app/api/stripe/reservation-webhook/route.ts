@@ -106,6 +106,7 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
       return;
     }
 
+    case 'refund.created':
     case 'refund.updated':
     case 'refund.failed': {
       const status = await settleStripeRefund(
