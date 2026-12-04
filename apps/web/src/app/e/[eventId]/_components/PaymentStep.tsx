@@ -9,6 +9,7 @@ import {
   useCheckoutElements,
 } from '@stripe/react-stripe-js/checkout';
 import { Spinner } from '@/components/ui/spinner';
+import { stripeAppearance } from '@/lib/flyerTheme';
 import { cn, getFormattedCurrency } from '@/lib/utils';
 import type { EventDetail } from '@troptix/api';
 import { ANALYTICS_EVENTS } from '@troptix/api/analytics';
@@ -520,6 +521,10 @@ export default function PaymentStep({
   }, [stripeLoad]);
   // The provider never leaves "loading" when its promise rejects, so it gets
   // null instead and the failure is shown from `scriptError`.
+  const appearance = useMemo(
+    () => stripeAppearance(event.pageTheme, event.flyerPalette),
+    [event.pageTheme, event.flyerPalette]
+  );
   const stripeOrNull = useMemo(
     () => stripeLoad.promise.catch(() => null),
     [stripeLoad]
@@ -529,7 +534,10 @@ export default function PaymentStep({
     <CheckoutElementsProvider
       key={stripeLoad.attempt}
       stripe={stripeOrNull}
-      options={{ clientSecret }}
+      options={{
+        clientSecret,
+        elementsOptions: { appearance },
+      }}
     >
       <PaymentInner
         event={event}

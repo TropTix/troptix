@@ -1,6 +1,7 @@
 import {
   deriveThemeVars,
   leadColor,
+  stripeAppearance,
   themeAvailable,
   tripletContrast,
 } from './flyerTheme';
@@ -114,5 +115,24 @@ describe('deriveThemeVars contrast guardrails', () => {
     expect(themeAvailable(gray)).toBe(false);
     expect(themeAvailable(null)).toBe(false);
     expect(themeAvailable(PALETTES['cream + yellow'])).toBe(true);
+  });
+});
+
+describe('stripeAppearance', () => {
+  const palette = PALETTES['nightlife (near-black navy + pink + amber)'];
+
+  it('leaves Stripe on its default look when the page is unthemed', () => {
+    expect(stripeAppearance('off', palette)).toBeUndefined();
+    expect(stripeAppearance('dark', null)).toBeUndefined();
+  });
+
+  it('matches the page theme in hex, which Stripe can read', () => {
+    for (const theme of THEMES) {
+      const appearance = stripeAppearance(theme, palette)!;
+      expect(appearance.theme).toBe(theme === 'dark' ? 'night' : 'stripe');
+      for (const color of Object.values(appearance.variables!)) {
+        expect(color).toMatch(/^#[0-9A-F]{6}$/);
+      }
+    }
   });
 });
