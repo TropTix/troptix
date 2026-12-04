@@ -13,6 +13,7 @@ import { ANALYTICS_EVENTS } from '@troptix/api/analytics';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/components/AuthProvider';
+import { themeStyle } from '@/lib/flyerTheme';
 import { trpc } from '@/lib/trpc';
 import type {
   BeginPaymentResponse,
@@ -584,7 +585,8 @@ export default function CheckoutSheet({
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="bottom"
-        className="flex h-dvh w-full flex-col gap-0 border-0 p-0 outline-hidden sm:inset-0 sm:m-auto sm:h-[85vh] sm:max-w-md sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border"
+        style={themeStyle(event.pageTheme, event.flyerPalette)}
+        className="flex h-dvh w-full flex-col gap-0 border-0 p-0 text-foreground outline-hidden sm:inset-0 sm:m-auto sm:h-[85vh] sm:max-w-md sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border"
         onInteractOutside={(e) => e.preventDefault()}
         // Focusing the first field would open the phone keyboard over the tickets.
         onOpenAutoFocus={(e) => {

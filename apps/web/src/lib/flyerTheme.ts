@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { Appearance } from '@stripe/stripe-js';
 import type { EventPageTheme, FlyerPalette } from '@troptix/api';
 
 type HSL = { h: number; s: number; l: number };
@@ -331,4 +332,27 @@ export function themeStyle(
   return (deriveThemeVars(theme, palette) ?? undefined) as
     | CSSProperties
     | undefined;
+}
+
+// Stripe renders in an iframe and can't read CSS variables.
+export function stripeAppearance(
+  theme: EventPageTheme,
+  palette: FlyerPalette | null
+): Appearance | undefined {
+  const vars = deriveThemeVars(theme, palette);
+  if (!vars) return undefined;
+  const hex = (name: string) => hslToHex(parseTriplet(vars[name]));
+  return {
+    theme: theme === 'dark' ? 'night' : 'stripe',
+    variables: {
+      colorPrimary: hex('--primary'),
+      colorBackground: hex('--card'),
+      colorText: hex('--foreground'),
+      colorTextSecondary: hex('--muted-foreground'),
+    },
+    rules: {
+      '.Input': { borderColor: hex('--input') },
+      '.Tab': { borderColor: hex('--border') },
+    },
+  };
 }
