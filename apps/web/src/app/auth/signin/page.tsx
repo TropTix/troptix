@@ -16,10 +16,10 @@ export default async function SignInPage({
     <>
       <div className="max-w-3xl mx-auto text-center pb-8">
         <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">
-          Welcome back.
+          Sign in to TropTix
         </h1>
         <p className="text-xl text-muted-foreground">
-          Sign in to your TropTix account
+          New here? Enter your email and we&apos;ll create your account.
         </p>
       </div>
 
