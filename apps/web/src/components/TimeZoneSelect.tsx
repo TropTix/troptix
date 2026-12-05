@@ -30,7 +30,12 @@ export function TimeZoneSelect({
     return all.includes(value) ? all : [value, ...all];
   }, [value]);
   return (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
+    <Select
+      value={value}
+      // Radix also reports '' from its hidden native select when the value changes.
+      onValueChange={(zone) => zone && onChange(zone)}
+      disabled={disabled}
+    >
       <SelectTrigger className="w-full sm:w-72" {...triggerProps}>
         <SelectValue>{zoneLabel(value)}</SelectValue>
       </SelectTrigger>

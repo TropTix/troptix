@@ -17,6 +17,9 @@ export function fromWallClock({ date, time }: WallClock, timeZone: string) {
   const [year, month, day] = date.split('-').map(Number);
   const [hours, minutes] = time.split(':').map(Number);
   const local = new TZDate(year, month - 1, day, hours, minutes, timeZone);
+  if (isNaN(local.getTime())) {
+    throw new RangeError(`Invalid wall clock ${date} ${time} in "${timeZone}"`);
+  }
   return new Date(local.getTime());
 }
 

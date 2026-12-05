@@ -31,6 +31,15 @@ describe('fromWallClock', () => {
     ).toEqual(new Date('2026-11-01T05:30:00Z'));
   });
 
+  it('throws instead of returning an Invalid Date', () => {
+    expect(() =>
+      fromWallClock({ date: '2026-08-15', time: '' }, 'America/Jamaica')
+    ).toThrow(RangeError);
+    expect(() =>
+      fromWallClock({ date: '2026-08-15', time: '19:00' }, '')
+    ).toThrow(RangeError);
+  });
+
   it('handles half-hour offsets', () => {
     expect(
       fromWallClock({ date: '2026-01-10', time: '20:00' }, 'America/St_Johns')

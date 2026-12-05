@@ -69,7 +69,10 @@ function TimeSelect({
     <Select
       value={current?.time}
       onValueChange={(time) => {
-        if (current) onChange(fromWallClock({ ...current, time }, timeZone));
+        // Radix also reports '' from its hidden native select when the value changes.
+        if (current && time) {
+          onChange(fromWallClock({ ...current, time }, timeZone));
+        }
       }}
     >
       <SelectTrigger className="w-28 shrink-0 font-normal">
