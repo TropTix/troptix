@@ -25,6 +25,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@troptix/datetime": "0.0.0",
     "@troptix/db": "0.0.0",
     "@trpc/server": "^11.17.0",
     "short-unique-id": "^5.0.3",

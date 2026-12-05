@@ -11,7 +11,7 @@ import {
   type UpdateEventInput,
 } from '../contracts/organizer';
 import { generateId } from './_shared/ids';
-import { NotFoundError } from './_shared/errors';
+import { ConflictError, NotFoundError } from './_shared/errors';
 import {
   compactValues,
   diffFields,
@@ -107,6 +107,10 @@ export async function updateEvent(
   if (!event) {
     throw new NotFoundError('Event not found');
   }
+  // A new zone must also move every sale window, which this does not do.
+  if (event.timeZone && event.timeZone !== data.timeZone) {
+    throw new ConflictError("An event's time zone can't be changed yet.");
+  }
 
   await prisma.events.update({
     where: { id: eventId },
@@ -153,6 +157,7 @@ const loggedEventFields = {
   hidePrice: true,
   startsAt: true,
   endsAt: true,
+  timeZone: true,
   venue: true,
   address: true,
   country: true,
@@ -176,6 +181,7 @@ function eventFields(data: UpdateEventInput) {
     hidePrice: data.hidePrice,
     startsAt: data.startsAt,
     endsAt: data.endsAt,
+    timeZone: data.timeZone,
     venue: data.venue,
     address: data.address,
     country: data.country,

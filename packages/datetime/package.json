@@ -1,0 +1,28 @@
+{
+  "name": "@troptix/datetime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Event times in the venue's zone (ADR 0021). Safe for web, mobile and email.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@date-fns/tz": "^1.5.0",
+    "@photostructure/tz-lookup": "^11.8.0",
+    "date-fns": "^4.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.2",
+    "vitest": "^4.1.8"
+  }
+}

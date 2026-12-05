@@ -13,6 +13,7 @@
     "test:watch": "jest --watch",
     "db:new": "tsx --env-file=.env scripts/new-migration.ts",
     "db:apply": "tsx --env-file=.env scripts/apply-migration.ts",
+    "db:backfill-time-zones": "tsx --env-file=.env scripts/backfill-time-zones.ts",
     "knip": "knip"
   },
   "engines": {
@@ -28,6 +29,7 @@
     "@tanstack/react-query": "^5.8.4",
     "@tanstack/react-table": "^8.21.3",
     "@troptix/api": "0.0.0",
+    "@troptix/datetime": "0.0.0",
     "@troptix/db": "0.0.0",
     "@troptix/transactional": "0.0.0",
     "@trpc/client": "^11.17.0",
@@ -38,6 +40,7 @@
     "@vis.gl/react-google-maps": "^1.0.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "@date-fns/tz": "^1.5.0",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "embla-carousel-react": "^8.6.0",

@@ -41,6 +41,7 @@ beforeAll(async () => {
     description: 'Fixture for organizer-ticket-type-write.db.test.ts',
     startsAt: new Date('2026-09-01T20:00:00.000Z'),
     endsAt: new Date('2026-09-02T02:00:00.000Z'),
+    timeZone: 'America/Jamaica',
     venue: 'Test Pier',
     address: '9 Harbour Street, Kingston',
     ticketTypes: [],

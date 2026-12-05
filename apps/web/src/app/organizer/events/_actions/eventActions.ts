@@ -13,6 +13,7 @@ import {
   createEvent as createEventService,
   updateEvent as updateEventService,
   toCents,
+  ConflictError,
   NotFoundError,
   PaidTicketingNotEnabledError,
   UnauthorizedError,
@@ -117,6 +118,7 @@ function toEventFields(data: EventFormValues) {
     description: data.description,
     startsAt: data.startsAt,
     endsAt: data.endsAt,
+    timeZone: data.timeZone,
     venue: data.venue,
     address: data.address,
     country: data.country,
@@ -138,6 +140,9 @@ function failure(error: unknown, fallback: string): ActionResult {
       error:
         'Paid tickets need approval — contact us to enable them, or make this ticket free.',
     };
+  }
+  if (error instanceof ConflictError) {
+    return { success: false, error: error.message };
   }
   if (error instanceof NotFoundError) {
     return { success: false, error: 'Event not found or unauthorized.' };

@@ -1,5 +1,5 @@
 import prisma from '@/server/prisma';
-import { getDateFormatter, formatTime } from '@/lib/dateUtils';
+import { getDateFormatter } from '@/lib/dateUtils';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -91,7 +91,7 @@ function toCardProps(order: UserOrder) {
       totalCents === 0 ? 'Free' : getFormattedCurrency(totalCents / 100),
     name: order.event?.name || 'Event Name N/A',
     date: eventDate ? getDateFormatter(eventDate, 'MMM dd, yyyy') : 'Date N/A',
-    time: eventDate ? formatTime(eventDate) : 'Time N/A',
+    time: eventDate ? getDateFormatter(eventDate, 'h:mm a') : 'Time N/A',
     venue: order.event?.venue || 'Venue N/A',
     imageUrl: eventFlyerUrl(order.event?.imageUrl) || DEFAULT_EVENT_IMAGE,
     ticketCount: order._count.tickets,

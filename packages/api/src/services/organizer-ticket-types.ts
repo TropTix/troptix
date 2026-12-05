@@ -1,6 +1,7 @@
 // Revenue is Σ the ticket type's completed-ticket subtotals — the same basis
 // the event overview uses, so the two screens report the same number.
 import type { PrismaClient, TicketFeeStructure } from '@troptix/db';
+import { eventTimeZone } from '@troptix/datetime';
 import type { Actor } from '../trpc/context';
 import type {
   TicketTypeRow,
@@ -38,6 +39,10 @@ export async function listTicketTypes(
       select: {
         id: true,
         endsAt: true,
+        timeZone: true,
+        countryCode: true,
+        latitude: true,
+        longitude: true,
         ticketTypes: {
           select: {
             id: true,
@@ -78,7 +83,12 @@ export async function listTicketTypes(
     { sold: 0, capacity: 0, revenueCents: 0, onSale: 0 }
   );
 
-  return { eventEndsAt: event.endsAt.toISOString(), ticketTypes, summary };
+  return {
+    eventEndsAt: event.endsAt.toISOString(),
+    eventTimeZone: await eventTimeZone(event),
+    ticketTypes,
+    summary,
+  };
 }
 
 function buildTicketTypes(

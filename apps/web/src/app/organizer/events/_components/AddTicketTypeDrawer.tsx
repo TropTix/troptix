@@ -101,6 +101,8 @@ interface AddTicketTypeDrawerProps {
   initialData?: Partial<TicketTypeFormValues> & { id?: string };
   ticketSchema: z.ZodType<TicketTypeFormValues>;
   defaultSaleEnd: Date;
+  /** The Event's zone; sale windows are read and written in it. */
+  timeZone: string;
   paidEventsEnabled: boolean;
 }
 
@@ -110,6 +112,7 @@ export function AddTicketTypeDrawer({
   onSubmit: onSubmitProp,
   initialData,
   defaultSaleEnd,
+  timeZone,
   paidEventsEnabled,
 }: AddTicketTypeDrawerProps) {
   const today = new Date();
@@ -420,6 +423,9 @@ export function AddTicketTypeDrawer({
               <p className="text-sm font-medium text-muted-foreground">
                 Advanced options
               </p>
+              <p className="text-xs text-muted-foreground">
+                Sale times are in {timeZone.replaceAll('_', ' ')}.
+              </p>
               <div>
                 <FormField
                   control={form.control}
@@ -431,6 +437,7 @@ export function AddTicketTypeDrawer({
                         <DateTimeField
                           value={field.value}
                           onChange={field.onChange}
+                          timeZone={timeZone}
                         />
                       </FormControl>
                       <FormMessage />
@@ -448,6 +455,7 @@ export function AddTicketTypeDrawer({
                       <DateTimeField
                         value={field.value}
                         onChange={field.onChange}
+                        timeZone={timeZone}
                         disabledBefore={form.watch('saleStartsAt')}
                       />
                     </FormControl>

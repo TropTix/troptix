@@ -93,7 +93,7 @@ values ('seed_membership_1', now(), now(), 'ADMIN', 'seed_organization_1', 'seed
 insert into public."Events" (
   id, "createdAt", "updatedAt", "isDraft", "isPrivate", name, description, summary,
   organizer, "organizerUserId", "startsAt", "endsAt",
-  venue, address, country, "countryCode", "organizationId",
+  venue, address, country, "countryCode", "timeZone", "organizationId",
   "pageTheme", "flyerPalette", "hidePrice"
 ) values
   (
@@ -101,7 +101,7 @@ insert into public."Events" (
     'TropTix Demo Festival', 'A sample paid event seeded for preview branches.', 'Happy-path paid checkout',
     'Demo Organizer', 'seed_org_1',
     now() + interval '60 days', now() + interval '60 days 5 hours',
-    'Demo Arena', '123 Demo Street, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Arena', '123 Demo Street, Kingston', 'Jamaica', 'JM', 'America/Jamaica', 'seed_organization_1',
     'wash', '{"dominant": "#7A1E2B", "candidates": ["#FF4757", "#FFD23F", "#7A1E2B"], "chosenAccent": null}', false
   ),
   (
@@ -109,7 +109,7 @@ insert into public."Events" (
     'TropTix Free Community Day', 'A free RSVP event seeded for preview branches.', 'Free RSVP path',
     'Demo Organizer', 'seed_org_1',
     now() + interval '75 days', now() + interval '75 days 6 hours',
-    'Demo Park', '45 Community Ave, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Park', '45 Community Ave, Kingston', 'Jamaica', 'JM', 'America/Jamaica', 'seed_organization_1',
     'dark', '{"dominant": "#131020", "candidates": ["#FF4D97", "#FFB454", "#2EE6FF"], "chosenAccent": null}', false
   ),
   (
@@ -117,7 +117,7 @@ insert into public."Events" (
     'TropTix Edge-Case Showcase', 'Ticket types in unusual states for testing the checkout UI.', 'Near-capacity, sold-out, upcoming, gated',
     'Demo Organizer', 'seed_org_1',
     now() + interval '90 days', now() + interval '90 days 6 hours',
-    'Demo Hall', '9 Edge Lane, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Hall', '9 Edge Lane, Kingston', 'Jamaica', 'JM', 'America/Jamaica', 'seed_organization_1',
     'off', null, true
   ),
   (
@@ -125,7 +125,7 @@ insert into public."Events" (
     'TropTix Private Preview', 'A private event: published, but only reachable by direct link (/e/seed_event_4).', 'Private — hidden from listings',
     'Demo Organizer', 'seed_org_1',
     now() + interval '100 days', now() + interval '100 days 4 hours',
-    'Demo Loft', '7 Hidden Row, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Loft', '7 Hidden Row, Brooklyn, NY', 'United States', 'US', 'America/New_York', 'seed_organization_1',
     'off', null, false
   );
 
@@ -165,7 +165,7 @@ insert into public."TicketTypes" (
 insert into public."Events" (
   id, "createdAt", "updatedAt", "isDraft", "isPrivate", name, description, summary,
   organizer, "organizerUserId", "startsAt", "endsAt",
-  venue, address, country, "countryCode", "organizationId",
+  venue, address, country, "countryCode", "timeZone", "organizationId",
   "pageTheme", "flyerPalette"
 ) values
   (
@@ -173,7 +173,7 @@ insert into public."Events" (
     'TropTix Carnival Closing', 'An ended paid event with sales, for the payouts ledger.', 'Ended > 20 days ago — fully released',
     'Demo Organizer', 'seed_org_1',
     now() - interval '30 days 5 hours', now() - interval '30 days',
-    'Demo Waterfront', '2 Harbour Walk, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Waterfront', '2 Harbour Walk, Kingston', 'Jamaica', 'JM', 'America/Jamaica', 'seed_organization_1',
     'off', null
   ),
   (
@@ -181,7 +181,7 @@ insert into public."Events" (
     'TropTix Sunset Session', 'A recently ended paid event, for the payouts holdback window.', 'Ended 5 days ago — holdback still held',
     'Demo Organizer', 'seed_org_1',
     now() - interval '5 days 4 hours', now() - interval '5 days',
-    'Demo Rooftop', '18 Skyline Terrace, Kingston', 'Jamaica', 'JM', 'seed_organization_1',
+    'Demo Rooftop', '18 Skyline Terrace, Kingston', 'Jamaica', 'JM', 'America/Jamaica', 'seed_organization_1',
     'off', null
   );
 

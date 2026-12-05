@@ -5,6 +5,7 @@ import type { Actor } from '../trpc/context';
 import type { CreateEventInput } from '../contracts/organizer';
 import { createEvent, updateEvent } from './organizer-event-write';
 import {
+  ConflictError,
   NotFoundError,
   PaidTicketingNotEnabledError,
   UnauthorizedError,
@@ -21,6 +22,7 @@ const baseInput = (over: Partial<CreateEventInput> = {}): CreateEventInput => ({
   description: 'Boat party',
   startsAt: STARTS,
   endsAt: ENDS,
+  timeZone: 'America/Jamaica',
   venue: 'Pier 9',
   address: '9 Harbour Street, Kingston',
   ticketTypes: [],
@@ -146,6 +148,7 @@ describe('createEvent', () => {
       isDraft: true,
       isPrivate: true,
       name: 'Sunset Cruise',
+      timeZone: 'America/Jamaica',
     });
     expect(data.startsAt).toStrictEqual(STARTS);
     expect(data.endsAt).toStrictEqual(ENDS);
@@ -233,6 +236,43 @@ describe('updateEvent', () => {
     expect(eventsUpdate.mock.calls[1][0].data.hidePrice).toBeUndefined();
   });
 
+  it('writes the zone onto an event that has none', async () => {
+    const { prisma, eventsUpdate } = fakePrisma({
+      event: {
+        id: 'e1',
+        timeZone: null,
+        organization: { slug: 'eman-events', displayName: 'Eman Events' },
+      },
+    });
+    await updateEvent(prisma, OWNER, 'e1', updateInput);
+    expect(eventsUpdate.mock.calls[0][0].data.timeZone).toBe('America/Jamaica');
+  });
+
+  it('refuses to change a stored zone', async () => {
+    const { prisma, eventsUpdate } = fakePrisma({
+      event: {
+        id: 'e1',
+        timeZone: 'America/New_York',
+        organization: { slug: 'eman-events', displayName: 'Eman Events' },
+      },
+    });
+    await expect(updateEvent(prisma, OWNER, 'e1', updateInput)).rejects.toThrow(
+      ConflictError
+    );
+    expect(eventsUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a zone Intl does not know', async () => {
+    const { prisma, eventsUpdate } = fakePrisma();
+    await expect(
+      updateEvent(prisma, OWNER, 'e1', {
+        ...updateInput,
+        timeZone: 'Mars/Olympus_Mons',
+      })
+    ).rejects.toThrow('Unknown time zone.');
+    expect(eventsUpdate).not.toHaveBeenCalled();
+  });
+
   it('leaves isPrivate untouched when omitted', async () => {
     const { prisma, eventsUpdate } = fakePrisma();
     await updateEvent(prisma, OWNER, 'e1', updateInput);
@@ -250,6 +290,7 @@ describe('event activity', () => {
     hidePrice: false,
     startsAt: STARTS,
     endsAt: ENDS,
+    timeZone: 'America/Jamaica',
     venue: 'Pier 9',
     address: '9 Harbour Street, Kingston',
     country: null,

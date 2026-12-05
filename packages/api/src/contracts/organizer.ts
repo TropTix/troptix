@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidTimeZone } from '@troptix/datetime';
 import { eventPageThemeSchema, flyerPaletteSchema } from './events';
 
 // "Revenue" is Ticket revenue (Σ Order.subtotal over COMPLETED orders), pre-fee,
@@ -269,6 +270,7 @@ const eventFieldsSchema = z.object({
   hidePrice: z.boolean().optional(),
   startsAt: z.date(),
   endsAt: z.date(),
+  timeZone: z.string().refine(isValidTimeZone, 'Unknown time zone.'),
   venue: z.string().min(1),
   address: z.string().min(5),
   country: z.string().optional(),
@@ -304,6 +306,7 @@ export type UpdateEventInput = z.infer<typeof updateEventInputSchema>;
 
 export const ticketTypesViewSchema = z.object({
   eventEndsAt: z.string().datetime(),
+  eventTimeZone: z.string(),
   ticketTypes: z.array(ticketTypeRowSchema),
   /** Sum of the rows, so it agrees with the table. Its `revenueCents` (Σ Tickets.subtotal)
    * is ≈, not guaranteed cent-equal to, dashboard Ticket revenue (Σ Order.subtotal). */

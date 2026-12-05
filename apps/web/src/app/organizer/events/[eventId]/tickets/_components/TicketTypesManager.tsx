@@ -19,12 +19,14 @@ export function TicketTypesManager({
   ticketTypes,
   eventId,
   eventEndsAt,
+  timeZone,
   paidEventsEnabled,
   viewAs,
 }: {
   ticketTypes: TicketTypeRow[];
   eventId: string;
   eventEndsAt: Date;
+  timeZone: string;
   paidEventsEnabled: boolean;
   viewAs?: string;
 }) {
@@ -100,6 +102,7 @@ export function TicketTypesManager({
         initialData={drawer?.data}
         ticketSchema={ticketTypeSchema}
         defaultSaleEnd={eventEndsAt}
+        timeZone={timeZone}
       />
     </div>
   );

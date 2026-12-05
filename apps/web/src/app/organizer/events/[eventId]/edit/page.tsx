@@ -3,6 +3,7 @@ import prisma from '@/server/prisma';
 import { getEventForEdit } from '@troptix/api/server';
 import { userToActor } from '@/server/actor';
 import { parseStoredFlyerPalette } from '@troptix/api';
+import { eventTimeZone } from '@troptix/datetime';
 import EventForm from '../../_components/EventForm';
 import { notFound } from 'next/navigation';
 import { getUserFromIdTokenCookie } from '@/server/authUser';
@@ -41,6 +42,7 @@ export default async function EditEventPage(props: EditEventPageProps) {
     eventName: event?.name,
     startsAt: event?.startsAt,
     endsAt: event?.endsAt,
+    timeZone: await eventTimeZone(event),
     venue: event?.venue ?? '',
     address: event?.address ?? '',
     country: event?.country ?? '',

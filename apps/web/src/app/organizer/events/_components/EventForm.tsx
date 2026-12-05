@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useTransition } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -14,6 +14,11 @@ import { ChevronDown, Edit, Loader2, PlusCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { eventFormSchema, EventFormValues } from '@/lib/schemas/eventSchema';
 import type { FlyerPalette } from '@troptix/api';
+import {
+  changeZone,
+  DEFAULT_TIME_ZONE,
+  venueTimeZone,
+} from '@troptix/datetime';
 
 import {
   ticketTypeSchema,
@@ -25,6 +30,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AddTicketTypeDrawer } from '../_components/AddTicketTypeDrawer';
 import { DateTimeRangeFields } from '@/components/DateTimeField';
+import { TimeZoneSelect } from '@/components/TimeZoneSelect';
 import {
   Card,
   CardContent,
@@ -99,6 +105,8 @@ function defaultEventValues(): EventFormValues {
     description: '',
     startsAt: tomorrow,
     endsAt: nextDay,
+    // The server render can't know the browser's zone; the form swaps it in on mount.
+    timeZone: DEFAULT_TIME_ZONE,
     venue: '',
     address: '',
     country: '',
@@ -151,7 +159,7 @@ export default function EventForm({
     mode: 'onChange',
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove, update, replace } = useFieldArray({
     control: form.control,
     name: 'tickets',
   });
@@ -164,6 +172,34 @@ export default function EventForm({
   });
   const endsAtCtl = useController({ control: form.control, name: 'endsAt' });
   const datesError = startsAtCtl.fieldState.error ?? endsAtCtl.fieldState.error;
+  const timeZone = form.watch('timeZone');
+
+  // Keeps every wall-clock time the organizer chose and moves the moments.
+  // A sale that has already opened stays open.
+  const moveToZone = (next: string) => {
+    const prev = form.getValues('timeZone');
+    if (next === prev) return;
+    const move = (d: Date) => changeZone(d, prev, next);
+    const now = new Date();
+    form.setValue('startsAt', move(form.getValues('startsAt')));
+    form.setValue('endsAt', move(form.getValues('endsAt')), {
+      shouldValidate: true,
+    });
+    replace(
+      (form.getValues('tickets') ?? []).map((t) => ({
+        ...t,
+        saleStartsAt:
+          t.saleStartsAt <= now ? t.saleStartsAt : move(t.saleStartsAt),
+        saleEndsAt: move(t.saleEndsAt),
+      }))
+    );
+    form.setValue('timeZone', next, { shouldDirty: true });
+  };
+
+  useEffect(() => {
+    if (isEditing) return;
+    form.setValue('timeZone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }, [form, isEditing]);
 
   // `isExtracting` gates Save so a mid-extraction submit can't persist a stale
   // palette. Extraction failure keeps the stored palette — it is not "no usable color".
@@ -251,6 +287,13 @@ export default function EventForm({
     form.setValue('longitude', location ? location.lng() : null, {
       shouldDirty: true,
     });
+    if (!isEditing) {
+      void venueTimeZone({
+        countryCode: countryComponent?.short_name,
+        latitude: location?.lat(),
+        longitude: location?.lng(),
+      }).then((zone) => zone && moveToZone(zone));
+    }
 
     if (
       place.name &&
@@ -519,6 +562,7 @@ export default function EventForm({
                     <DateTimeRangeFields
                       start={startsAtCtl.field.value}
                       end={endsAtCtl.field.value}
+                      timeZone={timeZone}
                       onChange={({ start, end }) => {
                         startsAtCtl.field.onChange(start);
                         endsAtCtl.field.onChange(end);
@@ -547,6 +591,34 @@ export default function EventForm({
                       </p>
                     ) : null}
                   </div>
+
+                  <FormField
+                    control={form.control}
+                    name="timeZone"
+                    render={() => (
+                      <FormItem>
+                        <FormLabel>Time zone</FormLabel>
+                        {isEditing ? (
+                          <div className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm sm:w-72">
+                            {timeZone.replaceAll('_', ' ')}
+                          </div>
+                        ) : (
+                          <FormControl>
+                            <TimeZoneSelect
+                              value={timeZone}
+                              onChange={moveToZone}
+                              disabled={isPending}
+                            />
+                          </FormControl>
+                        )}
+                        <FormDescription>
+                          {isEditing
+                            ? "The venue's time zone. Every time on this event is in it."
+                            : 'Set from the venue. Changing it keeps the times you picked.'}
+                        </FormDescription>
+                      </FormItem>
+                    )}
+                  />
 
                   <FormField
                     control={form.control}
@@ -773,6 +845,7 @@ export default function EventForm({
           initialData={drawer?.data}
           ticketSchema={ticketTypeSchema}
           defaultSaleEnd={form.getValues('endsAt')}
+          timeZone={timeZone}
         />
       )}
     </div>

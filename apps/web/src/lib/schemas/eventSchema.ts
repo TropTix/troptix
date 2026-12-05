@@ -21,6 +21,7 @@ export const eventFormSchema = z
       required_error: 'End date is required.',
       invalid_type_error: 'End date must be a valid date.',
     }),
+    timeZone: z.string().min(1, { message: 'Time zone is required.' }),
     venue: z.string().min(1, { message: 'Venue is required.' }),
     address: z.string().min(5, {
       message: 'Street address details are required (min 5 chars).',

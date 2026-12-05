@@ -46,8 +46,8 @@ be carried across.
    rule 1).
 3. **One shared package, `@troptix/datetime`.** Web, mobile and the email
    package all need it, and none of them can import from `apps/web`. It holds
-   the Event formatters, the "is today" check and the two conversion
-   functions, and nothing else. Conversions use `TZDate` from `@date-fns/tz`,
+   the Event formatters, the "is today" check, the two conversion
+   functions and the venue zone guess (decision 6), and nothing else. Conversions use `TZDate` from `@date-fns/tz`,
    the official time zone package for date-fns v4 (which `apps/web` already
    uses). Formatting uses `Intl.DateTimeFormat` with `timeZone` set, which
    needs no library. `date-fns-tz`, last published in September 2024, leaves
@@ -130,11 +130,12 @@ written. The backfill takes three steps across phases 1 and 2:
 
 1. Phase 1's migration adds `timeZone` as nullable. From that deploy on, every
    create and update writes a zone, so no new row can be missed.
-2. A one-off script in `packages/db`, `pnpm db:backfill-time-zones`, fills
-   every null row: from `latitude`/`longitude` with
-   `@photostructure/tz-lookup`; else from a `countryCode` with one zone (`JM`,
-   `TT`, `GB`); else `America/Jamaica`. It prints each row it filled from the
-   last two rules, so a person can check them. Run it against production right
+2. A one-off script beside `db:new` in `apps/web/scripts`,
+   `pnpm --filter web db:backfill-time-zones`, fills every null row with the
+   form's rule: a `countryCode` with one zone (`JM`, `TT`, `GB`); else
+   `latitude`/`longitude` with `@photostructure/tz-lookup`; else
+   `America/Jamaica`. It prints each row that got the default, so a person can
+   check them. `--dry-run` prints without writing. Run it against production right
    after phase 1 deploys.
 3. Phase 2's migration fills any row still null with the same `countryCode`
    and `America/Jamaica` rules in SQL, then sets `NOT NULL`. It must not be
@@ -145,8 +146,9 @@ written. The backfill takes three steps across phases 1 and 2:
    rows that nobody saved after phase 1 shipped and that the script also
    missed can reach the SQL rule.
 
-Between steps 1 and 3, the edit form fills a null zone the same way the create
-form does. That is the normal create path, not a separate fallback.
+Between steps 1 and 3, pages that read an Event's zone use the script's rule
+for a null one, so the edit form and the ticket type drawer write in the zone
+the backfill will store.
 
 `supabase/seed.sql` gains `"timeZone"` on every Event row in phase 1, with one
 New York Event beside the Kingston ones.

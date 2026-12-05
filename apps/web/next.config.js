@@ -65,7 +65,12 @@ const nextConfig = {
       },
     ],
   },
-  transpilePackages: ['@troptix/db', '@troptix/api', '@troptix/transactional'],
+  transpilePackages: [
+    '@troptix/db',
+    '@troptix/api',
+    '@troptix/datetime',
+    '@troptix/transactional',
+  ],
 };
 
 const withVercelToolbar = require('@vercel/toolbar/plugins/next')();

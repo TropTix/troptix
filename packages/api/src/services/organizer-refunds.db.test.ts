@@ -116,6 +116,7 @@ beforeAll(async () => {
     description: 'Fixture for organizer-refunds.db.test.ts',
     startsAt: new Date('2026-12-19T20:00:00.000Z'),
     endsAt: new Date('2026-12-20T02:00:00.000Z'),
+    timeZone: 'America/Jamaica',
     venue: 'Test Pier',
     address: '9 Harbour Street, Kingston',
     ticketTypes: [],

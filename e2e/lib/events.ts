@@ -91,9 +91,9 @@ export class EventFactory {
     await query(
       `insert into public."Events"
          (id, "createdAt", "updatedAt", "isDraft", "isPrivate", name, description, organizer,
-          "organizerUserId", "organizationId", "startsAt", "endsAt", venue, address, country, "countryCode")
+          "organizerUserId", "organizationId", "startsAt", "endsAt", venue, address, country, "countryCode", "timeZone")
        values ($1, now(), now(), false, false, $2, 'Ephemeral checkout E2E fixture', 'E2E Test Org',
-               $3, $4, $5, $6, 'E2E Test Hall', '1 Test Lane, Kingston', 'Jamaica', 'JM')`,
+               $3, $4, $5, $6, 'E2E Test Hall', '1 Test Lane, Kingston', 'Jamaica', 'JM', 'America/Jamaica')`,
       [eventId, name, userId, orgId, starts, ends]
     );
 

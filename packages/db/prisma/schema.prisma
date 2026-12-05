@@ -398,6 +398,8 @@ model Events {
   // submitting; never add a separate date or time column (ADR 0020).
   startsAt DateTime
   endsAt   DateTime
+  // IANA zone of the venue; startsAt/endsAt are UTC moments read in it (ADR 0021).
+  timeZone String?
 
   venue       String?
   address     String
