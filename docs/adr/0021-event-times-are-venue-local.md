@@ -1,6 +1,6 @@
 # 21. Event times are venue-local
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-07-16
 
 ## Context
