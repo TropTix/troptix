@@ -1,8 +1,8 @@
 ---
 title: Venue-local event times
-status: proposed
+status: active
 created: 2026-12-03
-tracking-issue: TBD
+tracking-issue: #696
 ---
 
 # Venue-local event times
