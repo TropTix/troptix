@@ -1,7 +1,7 @@
 # Runbook: the scheduled Supabase cleanup
 
 `.github/workflows/supabase-cleanup.yml` runs every six hours
-([ADR 0041](../adr/0041-a-scheduled-job-deletes-stray-supabase-branches.md)).
+([ADR 0043](../adr/0043-a-scheduled-job-deletes-stray-supabase-branches.md)).
 It deletes preview branches more than 12 hours old and tells you about
 anything else that bills.
 

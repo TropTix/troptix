@@ -1,4 +1,4 @@
-# 41. A scheduled job deletes stray Supabase branches
+# 43. A scheduled job deletes stray Supabase branches
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
