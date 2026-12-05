@@ -30,6 +30,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AddTicketTypeDrawer } from '../_components/AddTicketTypeDrawer';
 import { DateTimeRangeFields } from '@/components/DateTimeField';
+import { TimeZoneLabel } from '@/components/TimeZoneLabel';
 import {
   Card,
   CardContent,
@@ -589,10 +590,7 @@ export default function EventForm({
                         {datesError.message}
                       </p>
                     ) : null}
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Times are in {timeZone.replaceAll('_', ' ')}
-                      {isEditing ? '.' : ', set from the venue you pick below.'}
-                    </p>
+                    <TimeZoneLabel timeZone={timeZone} className="mt-2" />
                   </div>
 
                   <FormField

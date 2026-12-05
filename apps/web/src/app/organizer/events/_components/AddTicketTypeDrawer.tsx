@@ -19,6 +19,7 @@ import {
   SheetFooter,
 } from '@/components/ui/sheet';
 import { DateTimeField } from '@/components/DateTimeField';
+import { TimeZoneLabel } from '@/components/TimeZoneLabel';
 import { HelpCircle } from 'lucide-react';
 import {
   Form,
@@ -423,9 +424,7 @@ export function AddTicketTypeDrawer({
               <p className="text-sm font-medium text-muted-foreground">
                 Advanced options
               </p>
-              <p className="text-xs text-muted-foreground">
-                Sale times are in {timeZone.replaceAll('_', ' ')}.
-              </p>
+              <TimeZoneLabel timeZone={timeZone} />
               <div>
                 <FormField
                   control={form.control}

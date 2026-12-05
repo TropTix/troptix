@@ -81,8 +81,8 @@ be carried across.
    1 November 2026) takes the first one, EDT.
 6. **The zone comes from the venue, and there is no zone picker**
    (decided 2026-12-05). The zone belongs to the venue, so the only way to
-   change it is to change the venue. The form shows it as text beside the
-   times ("Times are in America/Jamaica"), so a wrong guess is visible. It
+   change it is to change the venue. The form shows it as a label under the
+   times (a globe icon and `America/Jamaica`), so a wrong guess is visible. It
    fills from the venue's coordinates with
    `@photostructure/tz-lookup` (offline, 88 kB, last published November 2026),
    when the organizer picks a Places result. Jamaica, Trinidad and Tobago and
