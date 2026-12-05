@@ -79,7 +79,11 @@ be carried across.
    forward (2:30 AM on 14 March 2027 in New York) moves an hour later, to 3:30
    AM EDT. A time that happens twice because clocks fall back (1:30 AM on
    1 November 2026) takes the first one, EDT.
-6. **The zone fills itself from the venue's coordinates** with
+6. **The zone comes from the venue, and there is no zone picker**
+   (decided 2026-12-05). The zone belongs to the venue, so the only way to
+   change it is to change the venue. The form shows it as text beside the
+   times ("Times are in America/Jamaica"), so a wrong guess is visible. It
+   fills from the venue's coordinates with
    `@photostructure/tz-lookup` (offline, 88 kB, last published November 2026),
    when the organizer picks a Places result. Jamaica, Trinidad and Tobago and
    the UK each have one zone, so the form sets those from `countryCode` and
@@ -88,17 +92,15 @@ be carried across.
    form uses the legacy Autocomplete widget, which gives only
    `utc_offset_minutes`, and the field is billed at the Pro tier. The `tz-lookup` README warns that results are
    approximate: about 10% of inhabited points differ from the exact `geo-tz`,
-   mostly near zone borders. That is fine for a value the organizer sees and
-   can change. A check of 16 venues across our five countries (Kingston,
+   mostly near zone borders. That is fine for a value the organizer sees. A
+   check of 16 venues across our five countries (Kingston,
    Montego Bay, Negril, Port of Spain, Tobago, London, Toronto, Montreal,
    Vancouver, New York, Brooklyn, Miami, Atlanta, Chicago, Houston, Los
-   Angeles) returned the right zone for every one. With no coordinates the
-   zone starts at the organizer's browser zone. The picker lists
-   `Intl.supportedValuesOf('timeZone')` plus the current value, because that
-   list leaves out names such as `UTC` and `Etc/GMT+5`, which the lookup or an
-   old row can hold.
-7. **Changing the zone keeps the wall clock** (ADR 0021 rule 2), and the
-   server does the shifting. When `updateEvent` sees a new `timeZone`, it
+   Angeles) returned the right zone for every one. With no Places result
+   (an online event, or an address typed by hand) the zone is the organizer's
+   browser zone.
+7. **Moving the venue to a new zone keeps the wall clock** (ADR 0021 rule 2),
+   and the server does the shifting. When `updateEvent` sees a new `timeZone`, it
    re-derives `startsAt` and `endsAt` from the wall-clock times the form sent,
    and moves every ticket type's `saleStartsAt` and `saleEndsAt` so each keeps
    its wall-clock time in the new zone, all in one transaction. Ticket types
@@ -181,14 +183,14 @@ the browser's zone under a zone that says otherwise.
 1. **Zone stored, form writes in it.** The nullable column, `seed.sql`, and
    the backfill script. `@troptix/datetime` with only the conversion
    functions and their tests. Contracts and the event write carry
-   `timeZone`. A new event's zone fills from coordinates or the browser and
-   shows on the form; on edit it shows but cannot be changed yet.
+   `timeZone`. A new event's zone fills from the venue or the browser and
+   shows as text beside the times; on edit it shows but does not change yet.
    `DateTimeField` takes a `timeZone` prop and uses `toWallClock` /
    `fromWallClock`, and the event form and ticket type drawer pass the Event's
    zone. `combineDateTime` and `formatTime` are deleted.
-2. **Changing the zone.** The `NOT NULL` migration. The zone becomes editable
-   on existing events, `updateEvent` shifts times and sale windows (decision
-   7), and the form warns when tickets are sold.
+2. **Moving the venue across zones.** The `NOT NULL` migration. Picking a
+   venue on an existing event sets its zone, `updateEvent` shifts times and
+   sale windows (decision 7), and the form warns when tickets are sold.
 3. **Patron surfaces.** The formatters and `isEventToday`. Ticket, event page,
    checkout sheet, success screen, my orders, order page, `EventCard`,
    `PageThemePreview`, and the email. The email package depends on
@@ -205,8 +207,7 @@ the browser's zone under a zone that says otherwise.
    says Hermes needs the Format.JS polyfills
    (`@formatjs/intl-datetimeformat` with `add-golden-tz`). The phase starts by
    checking labelled Kingston and New York times on an Android and an iOS
-   device, and adds the polyfills if either is wrong. Mobile shows times but
-   never picks a zone, so it does not need `Intl.supportedValuesOf`.
+   device, and adds the polyfills if either is wrong.
 6. **Dashboard days (#441).** The `tz` cookie and the `timeZone` argument
    (decision 9). `startOfUtcDay` and `addUtcDays` give way to start-of-day in
    that zone. `createdAt` holds UTC digits without a zone, so the SQL tags
@@ -231,7 +232,7 @@ zone problem.
 
 - Unit tests in `@troptix/datetime`: round trip `fromWallClock` →
   `toWallClock` for every zone in `Intl.supportedValuesOf('timeZone')`, since
-  the picker offers all of them. Run it on a plain day and on both DST change
+  tz-lookup can return any of them. Run it on a plain day and on both DST change
   days, and include half-hour zones such as `America/St_Johns`.
 - Label tests with fixed dates, so they pass in any month: Jamaica in July
   reads `EST`, New York in July reads `EDT` and in January `EST`.

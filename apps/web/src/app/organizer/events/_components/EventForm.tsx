@@ -30,7 +30,6 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AddTicketTypeDrawer } from '../_components/AddTicketTypeDrawer';
 import { DateTimeRangeFields } from '@/components/DateTimeField';
-import { TimeZoneSelect } from '@/components/TimeZoneSelect';
 import {
   Card,
   CardContent,
@@ -590,35 +589,11 @@ export default function EventForm({
                         {datesError.message}
                       </p>
                     ) : null}
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Times are in {timeZone.replaceAll('_', ' ')}
+                      {isEditing ? '.' : ', set from the venue you pick below.'}
+                    </p>
                   </div>
-
-                  <FormField
-                    control={form.control}
-                    name="timeZone"
-                    render={() => (
-                      <FormItem>
-                        <FormLabel>Time zone</FormLabel>
-                        {isEditing ? (
-                          <div className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm sm:w-72">
-                            {timeZone.replaceAll('_', ' ')}
-                          </div>
-                        ) : (
-                          <FormControl>
-                            <TimeZoneSelect
-                              value={timeZone}
-                              onChange={moveToZone}
-                              disabled={isPending}
-                            />
-                          </FormControl>
-                        )}
-                        <FormDescription>
-                          {isEditing
-                            ? "The venue's time zone. Every time on this event is in it."
-                            : 'Set from the venue. Changing it keeps the times you picked.'}
-                        </FormDescription>
-                      </FormItem>
-                    )}
-                  />
 
                   <FormField
                     control={form.control}
