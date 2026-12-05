@@ -23,6 +23,7 @@ const input = (priceCents: number) => ({
   description: 'Fixture for organizer-event-write.db.test.ts',
   startsAt: STARTS,
   endsAt: ENDS,
+  timeZone: 'America/Jamaica',
   venue: 'Test Pier',
   address: '9 Harbour Street, Kingston',
   ticketTypes: [

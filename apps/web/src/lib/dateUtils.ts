@@ -41,21 +41,3 @@ export const formatCents = (cents: number | null): string =>
 
 export const formatPriceCents = (cents: number): string =>
   cents === 0 ? 'FREE' : formatCents(cents);
-
-export const combineDateTime = (
-  datePart: Date | undefined,
-  timePart: string
-): Date | undefined => {
-  if (!datePart) return undefined;
-  const [hours, minutes] = timePart.split(':').map(Number);
-  const newDate = new Date(datePart);
-  if (!isNaN(hours) && !isNaN(minutes)) {
-    newDate.setHours(hours, minutes, 0, 0);
-  }
-  return newDate;
-};
-
-export const formatTime = (date: Date | undefined): string => {
-  if (!date) return '';
-  return date.toTimeString().slice(0, 5);
-};

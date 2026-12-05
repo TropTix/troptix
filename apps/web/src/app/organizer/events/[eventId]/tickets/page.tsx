@@ -80,6 +80,7 @@ export default async function EventTicketsPage({
         ticketTypes={ticketTypes}
         eventId={eventId}
         eventEndsAt={new Date(view.eventEndsAt)}
+        timeZone={view.eventTimeZone}
         paidEventsEnabled={paidEventsEnabled}
         viewAs={viewAs}
       />
