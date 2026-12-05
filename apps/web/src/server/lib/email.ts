@@ -87,6 +87,7 @@ async function buildTicketRefundEmail(refundId: string) {
           event: {
             select: {
               name: true,
+              imageUrl: true,
               organization: { select: { displayName: true } },
             },
           },
@@ -106,7 +107,9 @@ async function buildTicketRefundEmail(refundId: string) {
   return buildTicketRefund({
     firstName: order.firstName,
     eventName: order.event.name,
+    eventImageUrl: eventFlyerUrl(order.event.imageUrl),
     organizerName: order.event.organization.displayName,
+    orderId: order.id,
     lines: Array.from(quantities).map(([name, quantity]) => ({
       name,
       quantity,
@@ -115,10 +118,10 @@ async function buildTicketRefundEmail(refundId: string) {
     feeRefunded: refund.feeRefunded,
     paymentMethod:
       order.cardType && order.cardLast4
-        ? `${order.cardType} ····${order.cardLast4}`
+        ? `${order.cardType.charAt(0).toUpperCase()}${order.cardType.slice(1)} ending in ${order.cardLast4}`
         : null,
     remainingTickets,
-    ticketsUrl: `${getAppBaseUrl()}/orders/${order.id}/tickets`,
+    baseUrl: getAppBaseUrl(),
   });
 }
 
