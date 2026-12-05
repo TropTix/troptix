@@ -1,7 +1,7 @@
 /**
  * Ownership-only access (ADR 0019). View-as is the ONE place platform-owner
  * power is spent — nothing downstream re-checks. Reads take it; the only
- * writes that do are the ticket type writes (ADR 0040) and refunds (ADR 0041).
+ * writes that do are the ticket type writes (ADR 0040) and refunds (ADR 0044).
  */
 import type { Prisma, PrismaClient } from '@troptix/db';
 import type { Actor } from '../trpc/context';

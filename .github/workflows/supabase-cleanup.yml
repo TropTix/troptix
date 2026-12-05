@@ -4,7 +4,7 @@ name: Supabase cleanup
 # and fails with an issue when the org holds a project or persistent branch
 # other than prod and dev. Every one of those bills by the hour, and a paid
 # project cannot be paused. Rules, setup and what to do on an alert:
-# docs/runbooks/supabase-cleanup.md (ADR 0041).
+# docs/runbooks/supabase-cleanup.md (ADR 0043).
 #
 # A scheduled run deletes. A manual run is a dry run unless you untick the box.
 

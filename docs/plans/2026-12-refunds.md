@@ -223,7 +223,7 @@ that.
 2. **Organizer UI.** Refund dialog, refunds card, list badge, payouts line,
    buyer order and ticket pages.
 3. **Platform Owner.** View-as refund without the limit, the refunds page,
-   ADR 0041.
+   ADR 0044.
 4. **Webhook and launch.** `refund.updated` handling, an e2e test against
    fake Stripe, glossary update. The flag stays.
 
